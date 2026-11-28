@@ -144,7 +144,7 @@ const PORT_LABELS: Record<string, { name: string; type: string }> = {
 };
 
 const PORT_A_CHANNELS = [
-  { channel: 'Ch1 (IO0)', label: 'Engine Room Starboard Bilge Pump', sensorName: 'Engine Room Starboard Bilge Pump' },
+  { channel: 'Ch1 (IO0)', label: 'Engine room Bilge pump', sensorName: 'Engine Room Starboard Bilge Pump' },
   { channel: 'Ch2 (IO1)', label: 'Aft Bilge Pump', sensorName: 'Aft Bilge Pump' },
   { channel: 'Ch3 (IO2)', label: 'Midship Bilge Pump', sensorName: 'Midship Bilge Pump' },
   { channel: 'Ch4 (IO3)', label: 'High Water Alarm', sensorName: 'High Water Alarm' },
