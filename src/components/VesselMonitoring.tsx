@@ -1376,11 +1376,29 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                   : isOff
                     ? 'text-slate-300 bg-slate-500/10 border-slate-500/30'
                     : 'text-amber-400 bg-amber-500/10 border-amber-500/30';
+                const channelAlerts = alerts.filter(alert => alert.is_active && alert.sensor_id === sensor?.id);
                 return (
-                  <div key={channel} className="flex items-center justify-between gap-4 px-4 py-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xs font-mono text-slate-400 whitespace-nowrap">{channel}</span>
-                      <span className="font-medium text-sm break-words">{label}</span>
+                  <div key={channel} className="flex items-start justify-between gap-4 px-4 py-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span className="text-xs font-mono text-slate-400 whitespace-nowrap pt-0.5">{channel}</span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm break-words">{label}</p>
+                        {channelAlerts.length > 0 ? (
+                          <div className="space-y-1 mt-1.5">
+                            {channelAlerts.map(alert => (
+                              <p
+                                key={alert.id}
+                                className={`text-xs flex items-start gap-1.5 ${alert.severity === 'critical' ? 'text-red-300' : alert.severity === 'warning' ? 'text-amber-300' : 'text-blue-300'}`}
+                              >
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>{formatAlertMessage(alert.message)}</span>
+                              </p>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-slate-500 mt-1">No active alert</p>
+                        )}
+                      </div>
                     </div>
                     <span className={`text-xs px-2 py-0.5 rounded-full border whitespace-nowrap ${stateColor}`}>
                       {stateLabel}
