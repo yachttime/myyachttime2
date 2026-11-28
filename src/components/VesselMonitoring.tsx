@@ -1352,7 +1352,7 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
           </div>
         )}
 
-        {/* Port A Sensors */}
+        {/* Port A Sensors and pump activity */}
         {toughDevice && (
           <div className="bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden mb-6">
             <div className="bg-slate-800/80 px-4 py-3 border-b border-slate-700">
@@ -1377,6 +1377,15 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                     ? 'text-slate-300 bg-slate-500/10 border-slate-500/30'
                     : 'text-amber-400 bg-amber-500/10 border-amber-500/30';
                 const channelAlerts = sensor ? alerts.filter(alert => alert.is_active && alert.sensor_id === sensor.id) : [];
+                const sensorEvents = sensor
+                  ? pumpEvents
+                    .filter(event => event.sensor_id === sensor.id)
+                    .sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime())
+                  : [];
+                const latestEvent = sensorEvents[0] ?? null;
+                const currentlyRunning = Boolean(latestEvent && !latestEvent.ended_at);
+                const runCount = sensorEvents.length;
+                const hasPumpActivity = Boolean(sensor && ['bilge_pump', 'water_pump', 'ac_pump'].includes(sensor.sensor_type));
                 return (
                   <div key={channel} className="px-4 py-3">
                     <div className="flex items-center justify-between gap-4">
@@ -1403,98 +1412,77 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                     ) : (
                       <p className="text-xs text-slate-500 mt-2 pl-9">No active alert</p>
                     )}
+                    {hasPumpActivity && (
+                      <details
+                        className={`group mt-3 ml-9 rounded-lg border overflow-hidden ${
+                          latestEvent ? 'bg-slate-800/30 border-sky-500/30' : 'bg-slate-800/30 border-amber-500/40'
+                        }`}
+                      >
+                        <summary className="list-none cursor-pointer bg-slate-800/80 px-3 py-2.5 hover:bg-slate-700/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ChevronRight className="w-4 h-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
+                              <Droplets className={`w-4 h-4 shrink-0 ${currentlyRunning ? 'text-green-400' : latestEvent ? 'text-sky-300' : 'text-amber-300'}`} />
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold break-words">Pump activity</p>
+                                {latestEvent ? (
+                                  <p className="inline-flex max-w-full items-center gap-1.5 mt-1 rounded-md border border-sky-400/25 bg-sky-400/10 px-2 py-1 text-xs font-medium text-sky-200 truncate">
+                                    <Clock className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+                                    <span className="truncate">Last run {new Date(latestEvent.started_at).toLocaleString()}</span>
+                                  </p>
+                                ) : (
+                                  <p className="inline-flex items-center gap-1.5 mt-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-200">
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                                    No activity recorded yet
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              {currentlyRunning && (
+                                <span className="text-xs px-2 py-0.5 rounded-full border text-green-400 bg-green-500/10 border-green-500/30">Running now</span>
+                              )}
+                              {latestEvent && !currentlyRunning && (
+                                <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30">
+                                  {formatPumpDuration(latestEvent.duration_seconds)}
+                                </span>
+                              )}
+                              {runCount > 0 && (
+                                <span className="text-xs font-normal text-slate-400">
+                                  {runCount} run{runCount === 1 ? '' : 's'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </summary>
+                        {sensorEvents.length > 0 && (
+                          <div className="border-t border-slate-700 divide-y divide-slate-700">
+                            {sensorEvents.slice(0, 10).map(event => {
+                              const running = !event.ended_at;
+                              return (
+                                <div key={event.id} className="flex items-center justify-between gap-3 px-3 py-2.5 pl-10">
+                                  <p className="text-sm text-slate-300 min-w-0">
+                                    Started {new Date(event.started_at).toLocaleString()}
+                                    {running && <span className="text-green-400 font-medium ml-2">Still running</span>}
+                                  </p>
+                                  {!running && (
+                                    <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30 shrink-0">
+                                      {formatPumpDuration(event.duration_seconds)}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </details>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
         )}
-
-        {/* Pump Activity — one collapsible card per pump */}
-        {toughDevice && (() => {
-          const pumpSensors = yachtSensors.filter(s =>
-            ['bilge_pump', 'water_pump', 'ac_pump'].includes(s.sensor_type)
-          );
-          if (pumpSensors.length === 0) return null;
-          return (
-            <div className="space-y-4 mb-6">
-              {pumpSensors.map(sensor => {
-                const sensorEvents = pumpEvents
-                  .filter(e => e.sensor_id === sensor.id)
-                  .sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
-                const latestEvent = sensorEvents[0] ?? null;
-                const currentlyRunning = Boolean(latestEvent && !latestEvent.ended_at);
-                const runCount = sensorEvents.length;
-                return (
-                  <details
-                    key={sensor.id}
-                    className={`group rounded-xl border overflow-hidden ${
-                      latestEvent ? 'bg-slate-800/30 border-sky-500/30' : 'bg-slate-800/30 border-amber-500/40'
-                    }`}
-                  >
-                    <summary className="list-none cursor-pointer bg-slate-800/80 px-4 py-3 hover:bg-slate-700/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <ChevronRight className="w-5 h-5 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
-                          <Droplets className={`w-5 h-5 shrink-0 ${currentlyRunning ? 'text-green-400' : latestEvent ? 'text-sky-300' : 'text-amber-300'}`} />
-                          <div className="min-w-0">
-                            <p className="font-bold break-words">{sensor.sensor_name}</p>
-                            {latestEvent ? (
-                              <p className="inline-flex max-w-full items-center gap-1.5 mt-1 rounded-md border border-sky-400/25 bg-sky-400/10 px-2 py-1 text-xs font-medium text-sky-200 truncate">
-                                <Clock className="w-3.5 h-3.5 shrink-0 text-sky-300" />
-                                <span className="truncate">Last run {new Date(latestEvent.started_at).toLocaleString()}</span>
-                              </p>
-                            ) : (
-                              <p className="inline-flex items-center gap-1.5 mt-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-200">
-                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                                No activity recorded yet
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {currentlyRunning && (
-                            <span className="text-xs px-2 py-0.5 rounded-full border text-green-400 bg-green-500/10 border-green-500/30">Running now</span>
-                          )}
-                          {latestEvent && !currentlyRunning && (
-                            <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30">
-                              {formatPumpDuration(latestEvent.duration_seconds)}
-                            </span>
-                          )}
-                          {runCount > 0 && (
-                            <span className="text-xs font-normal text-slate-400">
-                              {runCount} run{runCount === 1 ? '' : 's'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </summary>
-                    {sensorEvents.length > 0 && (
-                      <div className="border-t border-slate-700 divide-y divide-slate-700">
-                        {sensorEvents.slice(0, 10).map(event => {
-                          const running = !event.ended_at;
-                          return (
-                            <div key={event.id} className="flex items-center justify-between gap-3 px-4 py-2.5 pl-12">
-                              <p className="text-sm text-slate-300 min-w-0">
-                                Started {new Date(event.started_at).toLocaleString()}
-                                {running && <span className="text-green-400 font-medium ml-2">Still running</span>}
-                              </p>
-                              {!running && (
-                                <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30 shrink-0">
-                                  {formatPumpDuration(event.duration_seconds)}
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </details>
-                );
-              })}
-            </div>
-          );
-        })()}
 
         {/* Cerbo GX Battery Banks */}
         {toughDevice && (() => {
