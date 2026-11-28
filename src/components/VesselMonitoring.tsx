@@ -1408,20 +1408,29 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                 const currentlyRunning = Boolean(latestEvent && !latestEvent.ended_at);
                 const runCount = sensorEvents.length;
                 return (
-                  <details key={sensor.id} className="group bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden">
+                  <details
+                    key={sensor.id}
+                    className={`group rounded-xl border overflow-hidden ${
+                      latestEvent ? 'bg-slate-800/30 border-sky-500/30' : 'bg-slate-800/30 border-amber-500/40'
+                    }`}
+                  >
                     <summary className="list-none cursor-pointer bg-slate-800/80 px-4 py-3 hover:bg-slate-700/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <ChevronRight className="w-5 h-5 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
-                          <Droplets className={`w-5 h-5 shrink-0 ${currentlyRunning ? 'text-green-400' : 'text-slate-400'}`} />
+                          <Droplets className={`w-5 h-5 shrink-0 ${currentlyRunning ? 'text-green-400' : latestEvent ? 'text-sky-300' : 'text-amber-300'}`} />
                           <div className="min-w-0">
                             <p className="font-bold break-words">{sensor.sensor_name}</p>
                             {latestEvent ? (
-                              <p className="text-xs text-slate-400 mt-1 truncate">
-                                Last run {new Date(latestEvent.started_at).toLocaleString()}
+                              <p className="inline-flex max-w-full items-center gap-1.5 mt-1 rounded-md border border-sky-400/25 bg-sky-400/10 px-2 py-1 text-xs font-medium text-sky-200 truncate">
+                                <Clock className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+                                <span className="truncate">Last run {new Date(latestEvent.started_at).toLocaleString()}</span>
                               </p>
                             ) : (
-                              <p className="text-xs text-slate-500 mt-1">No activity recorded yet</p>
+                              <p className="inline-flex items-center gap-1.5 mt-1 rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-1 text-xs font-semibold text-amber-200">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                                No activity recorded yet
+                              </p>
                             )}
                           </div>
                         </div>
