@@ -1392,50 +1392,63 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
           </div>
         )}
 
-        {/* Pump Activity */}
+        {/* Pump Activity — one card per pump */}
         {toughDevice && (() => {
-          const yachtPumpEvents = pumpEvents.filter(e => yachtSensors.some(s => s.id === e.sensor_id));
+          const pumpSensors = yachtSensors.filter(s =>
+            ['bilge_pump', 'water_pump', 'ac_pump'].includes(s.sensor_type)
+          );
+          if (pumpSensors.length === 0) return null;
           return (
-            <div className="bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden mb-6">
-              <div className="bg-slate-800/80 px-4 py-3 border-b border-slate-700">
-                <h3 className="font-bold flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-green-400" />
-                  Pump Activity
-                  <span className="text-xs font-normal text-slate-400 ml-2">Recent on/off runs reported by the Tough</span>
-                </h3>
-              </div>
-              {yachtPumpEvents.length === 0 ? (
-                <p className="px-4 py-4 text-sm text-slate-500">No pump runs recorded yet. Each time a pump turns on and off, it will be logged here with how long it ran.</p>
-              ) : (
-                <div className="divide-y divide-slate-700">
-                  {yachtPumpEvents.slice(0, 15).map(event => {
-                    const sensor = yachtSensors.find(s => s.id === event.sensor_id);
-                    const running = !event.ended_at;
-                    return (
-                      <div key={event.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className={`p-2 rounded-lg ${running ? 'bg-green-500/10' : 'bg-slate-500/10'}`}>
-                            <Droplets className={`w-4 h-4 ${running ? 'text-green-400' : 'text-slate-400'}`} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-medium text-sm break-words">{sensor?.sensor_name || 'Pump'}</p>
-                            <p className="text-xs text-slate-500">Started {new Date(event.started_at).toLocaleString()}</p>
-                          </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          {running ? (
-                            <span className="text-xs px-2 py-0.5 rounded-full border text-green-400 bg-green-500/10 border-green-500/30">Running now</span>
-                          ) : (
-                            <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30">
-                              {formatPumpDuration(event.duration_seconds)}
-                            </span>
-                          )}
-                        </div>
+            <div className="space-y-4 mb-6">
+              {pumpSensors.map(sensor => {
+                const sensorEvents = pumpEvents
+                  .filter(e => e.sensor_id === sensor.id)
+                  .sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
+                const currentlyRunning = sensorEvents.some(e => !e.ended_at);
+                const runCount = sensorEvents.length;
+                return (
+                  <div key={sensor.id} className="bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden">
+                    <div className="bg-slate-800/80 px-4 py-3 border-b border-slate-700 flex items-center justify-between gap-3">
+                      <h3 className="font-bold flex items-center gap-2 min-w-0">
+                        <Droplets className={`w-5 h-5 shrink-0 ${currentlyRunning ? 'text-green-400' : 'text-slate-400'}`} />
+                        <span className="break-words">{sensor.sensor_name}</span>
+                      </h3>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {currentlyRunning && (
+                          <span className="text-xs px-2 py-0.5 rounded-full border text-green-400 bg-green-500/10 border-green-500/30">Running now</span>
+                        )}
+                        {runCount > 0 && (
+                          <span className="text-xs font-normal text-slate-400">
+                            {runCount} run{runCount === 1 ? '' : 's'}
+                          </span>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    </div>
+                    {sensorEvents.length === 0 ? (
+                      <p className="px-4 py-3 text-sm text-slate-500">No runs recorded yet. Each time this pump turns on and off, it will be logged here with how long it ran.</p>
+                    ) : (
+                      <div className="divide-y divide-slate-700">
+                        {sensorEvents.slice(0, 10).map(event => {
+                          const running = !event.ended_at;
+                          return (
+                            <div key={event.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                              <p className="text-sm text-slate-300 min-w-0">
+                                Started {new Date(event.started_at).toLocaleString()}
+                                {running && <span className="text-green-400 font-medium ml-2">Still running</span>}
+                              </p>
+                              {!running && (
+                                <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30 shrink-0">
+                                  {formatPumpDuration(event.duration_seconds)}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           );
         })()}
