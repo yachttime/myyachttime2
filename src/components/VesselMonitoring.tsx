@@ -1392,7 +1392,7 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
           </div>
         )}
 
-        {/* Pump Activity — one card per pump */}
+        {/* Pump Activity — one collapsible card per pump */}
         {toughDevice && (() => {
           const pumpSensors = yachtSensors.filter(s =>
             ['bilge_pump', 'water_pump', 'ac_pump'].includes(s.sensor_type)
@@ -1404,34 +1404,50 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                 const sensorEvents = pumpEvents
                   .filter(e => e.sensor_id === sensor.id)
                   .sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
-                const currentlyRunning = sensorEvents.some(e => !e.ended_at);
+                const latestEvent = sensorEvents[0] ?? null;
+                const currentlyRunning = Boolean(latestEvent && !latestEvent.ended_at);
                 const runCount = sensorEvents.length;
                 return (
-                  <div key={sensor.id} className="bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden">
-                    <div className="bg-slate-800/80 px-4 py-3 border-b border-slate-700 flex items-center justify-between gap-3">
-                      <h3 className="font-bold flex items-center gap-2 min-w-0">
-                        <Droplets className={`w-5 h-5 shrink-0 ${currentlyRunning ? 'text-green-400' : 'text-slate-400'}`} />
-                        <span className="break-words">{sensor.sensor_name}</span>
-                      </h3>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {currentlyRunning && (
-                          <span className="text-xs px-2 py-0.5 rounded-full border text-green-400 bg-green-500/10 border-green-500/30">Running now</span>
-                        )}
-                        {runCount > 0 && (
-                          <span className="text-xs font-normal text-slate-400">
-                            {runCount} run{runCount === 1 ? '' : 's'}
-                          </span>
-                        )}
+                  <details key={sensor.id} className="group bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden">
+                    <summary className="list-none cursor-pointer bg-slate-800/80 px-4 py-3 hover:bg-slate-700/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <ChevronRight className="w-5 h-5 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
+                          <Droplets className={`w-5 h-5 shrink-0 ${currentlyRunning ? 'text-green-400' : 'text-slate-400'}`} />
+                          <div className="min-w-0">
+                            <p className="font-bold break-words">{sensor.sensor_name}</p>
+                            {latestEvent ? (
+                              <p className="text-xs text-slate-400 mt-1 truncate">
+                                Last run {new Date(latestEvent.started_at).toLocaleString()}
+                              </p>
+                            ) : (
+                              <p className="text-xs text-slate-500 mt-1">No activity recorded yet</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {currentlyRunning && (
+                            <span className="text-xs px-2 py-0.5 rounded-full border text-green-400 bg-green-500/10 border-green-500/30">Running now</span>
+                          )}
+                          {latestEvent && !currentlyRunning && (
+                            <span className="text-xs px-2 py-0.5 rounded-full border text-slate-300 bg-slate-500/10 border-slate-500/30">
+                              {formatPumpDuration(latestEvent.duration_seconds)}
+                            </span>
+                          )}
+                          {runCount > 0 && (
+                            <span className="text-xs font-normal text-slate-400">
+                              {runCount} run{runCount === 1 ? '' : 's'}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    {sensorEvents.length === 0 ? (
-                      <p className="px-4 py-3 text-sm text-slate-500">No runs recorded yet. Each time this pump turns on and off, it will be logged here with how long it ran.</p>
-                    ) : (
-                      <div className="divide-y divide-slate-700">
+                    </summary>
+                    {sensorEvents.length > 0 && (
+                      <div className="border-t border-slate-700 divide-y divide-slate-700">
                         {sensorEvents.slice(0, 10).map(event => {
                           const running = !event.ended_at;
                           return (
-                            <div key={event.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                            <div key={event.id} className="flex items-center justify-between gap-3 px-4 py-2.5 pl-12">
                               <p className="text-sm text-slate-300 min-w-0">
                                 Started {new Date(event.started_at).toLocaleString()}
                                 {running && <span className="text-green-400 font-medium ml-2">Still running</span>}
@@ -1446,7 +1462,7 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                         })}
                       </div>
                     )}
-                  </div>
+                  </details>
                 );
               })}
             </div>
