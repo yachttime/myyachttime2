@@ -22,8 +22,16 @@ Deno.serve(async (req: Request) => {
   try {
     const url = new URL(req.url);
     const token = url.searchParams.get('token');
+    const acceptHeader = req.headers.get('Accept') || '';
+    const wantsJson = acceptHeader.includes('application/json');
 
     if (!token) {
+      if (wantsJson) {
+        return new Response(JSON.stringify({ error: 'This approval link is invalid or incomplete.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
       return new Response(generateErrorPage('Invalid Link', 'This approval link is invalid or incomplete.'), {
         status: 400, headers: htmlHeaders,
       });
@@ -32,31 +40,39 @@ Deno.serve(async (req: Request) => {
     try {
       validateUUID(token, 'token');
     } catch {
+      if (wantsJson) {
+        return new Response(JSON.stringify({ error: 'This approval link has an invalid format. Please contact support.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
       return new Response(generateErrorPage('Invalid Token Format', 'This approval link has an invalid format. Please contact support.'), {
         status: 400, headers: htmlHeaders,
       });
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
     const siteUrl = Deno.env.get('SITE_URL') || 'https://myyachttime.vercel.app';
 
-    const { data: tokenData, error: tokenError } = await supabase
+    const { data: tokenData, error: tokenError } = await supabaseAdmin
       .from('repair_request_approval_tokens')
       .select('*')
       .eq('token', token)
       .maybeSingle();
 
     if (tokenError || !tokenData) {
+      if (wantsJson) {
+        return new Response(JSON.stringify({ error: 'This approval link is invalid or has expired.' }), {
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
       return new Response(generateErrorPage('Invalid Token', 'This approval link is invalid or has expired.'), {
         status: 404, headers: htmlHeaders,
       });
     }
-
-    const acceptHeader = req.headers.get('Accept') || '';
-    const wantsJson = acceptHeader.includes('application/json');
 
     function errorResponse(title: string, message: string, status: number): Response {
       if (wantsJson) {
@@ -88,7 +104,6 @@ Deno.serve(async (req: Request) => {
     }
 
     // Fetch repair request details for display
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
     const { data: repairRequest } = await supabaseAdmin
       .from('repair_requests')
       .select('title, description, estimated_repair_cost, customer_name, is_retail_customer, yacht_id, yachts(name), email_clicked_at')

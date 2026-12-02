@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
       throw new Error(`Invalid from email format: "${fromEmail}". Expected format: "email@example.com" or "Name <email@example.com>"`);
     }
 
-    const siteUrl = Deno.env.get('SITE_URL') || 'https://yourdomain.com';
+    const siteUrl = Deno.env.get('SITE_URL') || 'https://myyachttime.vercel.app';
 
     // Fetch full repair request details including estimate PDF URL
     const { data: repairRequest, error: repairError } = await supabase
@@ -226,8 +226,9 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      const approveUrl = `${supabaseUrl}/functions/v1/handle-repair-approval?token=${approveToken}`;
-      const denyUrl = `${supabaseUrl}/functions/v1/handle-repair-approval?token=${denyToken}`;
+      const approvalPageUrl = `${siteUrl}/repair-approval.html`;
+      const approveUrl = `${approvalPageUrl}?token=${encodeURIComponent(approveToken)}`;
+      const denyUrl = `${approvalPageUrl}?token=${encodeURIComponent(denyToken)}`;
 
       const htmlContent = `
         <!DOCTYPE html>
@@ -294,7 +295,7 @@ Deno.serve(async (req: Request) => {
                   <a href="${approveUrl}" target="_blank" rel="noopener noreferrer" class="button approve-button">✓ Approve Repair</a>
                   <a href="${denyUrl}" target="_blank" rel="noopener noreferrer" class="button deny-button">✗ Deny Repair</a>
                 </div>
-                <p style="font-size: 13px; color: #78350f; margin-top: 15px;">These approval links expire in 7 days. After approving, we will schedule your repair and keep you updated throughout the process.</p>
+                <p style="font-size: 13px; color: #78350f; margin-top: 15px;">These approval links expire in 30 days. After approving, we will schedule your repair and keep you updated throughout the process.</p>
               </div>
 
               <div class="contact-info">
