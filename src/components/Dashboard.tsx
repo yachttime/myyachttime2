@@ -4724,16 +4724,20 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
 
       }
 
-      await loadRepairRequests();
-      await loadChatMessages();
-      await loadAdminNotifications();
-
       setShowApprovalModal(false);
       setApprovalAction(null);
       setApprovalNotes('');
-    } catch (error) {
+
+      try {
+        await loadRepairRequests();
+        await loadChatMessages();
+        await loadAdminNotifications();
+      } catch (refreshError) {
+        console.error('Error refreshing repair request data:', refreshError);
+      }
+    } catch (error: any) {
       console.error('Error updating repair request:', error);
-      alert('An error occurred while updating the repair request. Please try again.');
+      alert(`Unable to update the repair request: ${error?.message || 'Please try again.'}`);
     }
   };
 
