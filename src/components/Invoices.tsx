@@ -109,6 +109,7 @@ interface WorkOrderLineItem {
   task_id: string;
   line_type: string;
   description: string;
+  task_overview?: string | null;
   quantity: number;
   unit_price: number;
   total_price: number;
@@ -770,6 +771,7 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
         time_entry_id: null,
         employee_name: null,
         task_name: item.task_name || null,
+        task_overview: item.task_overview || null,
       }));
       setEstimatingLineItems(items);
     } catch (error) {
@@ -1119,8 +1121,10 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
         estimatingLineItems.forEach((item: any) => {
           const taskName = item.task_name || '';
           if (taskName && taskName !== lastTaskName) {
+            const overview = item.task_overview ? String(item.task_overview).trim() : '';
+            const taskHeader = overview ? taskName + '\n' + overview : taskName;
             tableData.push([
-              { content: taskName, colSpan: 5, styles: { fontStyle: 'bold', fillColor: [240, 240, 240] } }
+              { content: taskHeader, colSpan: 5, styles: { fontStyle: 'bold', fillColor: [240, 240, 240] } }
             ]);
             lastTaskName = taskName;
           }
@@ -3247,11 +3251,15 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
                         const taskName = (item as any).task_name;
                         const prevTaskName = idx > 0 ? (estimatingLineItems[idx - 1] as any).task_name : null;
                         const showTaskHeader = taskName && taskName !== prevTaskName;
+                        const taskOverview = (item as any).task_overview as string | null | undefined;
                         return (
                           <div key={item.id}>
                             {showTaskHeader && (
                               <div className="bg-gray-50 px-4 py-2 border-b border-gray-200">
                                 <h4 className="font-semibold text-gray-900 text-sm">{taskName}</h4>
+                                {taskOverview && taskOverview.trim() && (
+                                  <p className="text-xs text-gray-600 whitespace-pre-wrap mt-1">{taskOverview.trim()}</p>
+                                )}
                               </div>
                             )}
                             <div className="px-4 py-3">

@@ -3,33 +3,34 @@
 ## Product intent & audience
 
 - Business application for managing work orders, estimates, invoices, and payment links
-- Internal/staff users managing work order lifecycle from estimate → work order → invoice → payment
+- Internal/staff users managing the lifecycle: estimate → work order → invoice → payment
+- Domain includes boat/marine repair work (e.g. transom repair, mussel wash)
 
 ## Brand personality & voice
 
 - Practical, operational tone; direct status updates about data corrections and fixes
+- Explanations to users include root cause + what was fixed, in plain terms
 
 ## Visual design & UX direction
 
-- Built with Vite + React frontend
-- Includes a work order editor view with surcharge calculation on save
-- Estimate editor with task/line-item editing and an "Approve & Convert to Work Order" button
-- Numeric displays use USD currency formatting (e.g. $17,200.48)
+- Vite + React frontend; views include work order editor, estimate editor, invoice detail (Invoices.tsx), Dashboard
+- Invoice detail view and printed/PDF invoice render task name as section header with notes beneath
+- PDF generation is shared across paths (in-app print, Dashboard, email/payment links, salvage report)
+- USD currency formatting (e.g. $17,200.48)
 
 ## Decisions, constraints & rationale
 
-- Surcharge setting: 15% of subtotal with a configurable cap (current cap: $7,500)
-- Surcharge cap is applied at work order creation; editor recalculation must also respect the cap
+- Invoice stores a line-item snapshot at conversion; snapshot now includes a notes field for task-level notes
+- Both conversion paths (WO→invoice convert, and re-sync after WO edits) copy task notes into the invoice snapshot; re-saving a work order refreshes the invoiced copy
+- Surcharge: 15% of subtotal with configurable cap ($7,500), applied at creation and respected on editor recalculation
 - Work order total = subtotal + capped surcharge (+ tax, shop supplies, park fees)
-- Data corrections to existing records are guarded to only change uncapped/incorrect values
-- Build verification is run after code changes to confirm compilation
-- **Approve & Convert flow now saves the estimate before converting** — prevents stale-data work orders
-- A shared in-flight save promise is awaited (not skipped or duplicated) to avoid duplicate line items
-- Save-path validation errors (no tasks/line items) now surface to the user and block approval
+- Data corrections guard to only change uncapped/incorrect values
+- Approve & Convert saves the estimate first; shared in-flight save promise is awaited (not skipped) to avoid duplicate line items; save-path validation errors block approval and surface to user
+- Build verification run after code changes
 
 ## Open questions & assumptions
 
-- Surcharge percentage (15%) and cap ($7,500) may be user-configurable in settings; current values are inferred from specific fixes
+- Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links are generated from invoices, not directly from work orders
-- Work order identifiers: WO000287 (no invoice/payment link existed — correction was safe), WO000297 (no invoice existed at fix time — correction was safe)
-- Conversion flow reads the database directly at approval time; timing between save and approval was the root cause of stale data on WO000297
+- Work order/invoice identifiers previously repaired: WO000287, WO000297, INV000283 (backfilled notes; safe as no downstream invoice existed at time of earlier fixes)
+- Prior stale-data root cause: conversion reading DB directly at approval time before save completed
