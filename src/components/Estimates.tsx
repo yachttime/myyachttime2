@@ -1602,25 +1602,30 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
     return discountedSubtotal + salesTax + shopSupplies + parkFees + surcharge;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Shared save used by both the form submit and the Approve flow. The Approve
+  // button must save pending edits before converting, otherwise the work order
+  // is created from the last saved version and misses recent changes.
+  const savePromiseRef = useRef<Promise<string | null> | null>(null);
 
-    if (isSubmitting) return;
+  const saveEstimate = (silent: boolean): Promise<string | null> => {
+    if (savePromiseRef.current) return savePromiseRef.current;
+    const p = (async (): Promise<string | null> => {
+      if (tasks.length === 0) {
+        const msg = 'Please add at least one task';
+        setError(msg);
+        throw new Error(msg);
+      }
 
-    if (tasks.length === 0) {
-      setError('Please add at least one task');
-      return;
-    }
+      const hasLineItems = tasks.some(task => task.lineItems.length > 0);
+      if (!hasLineItems) {
+        const msg = 'Please add at least one line item to a task';
+        setError(msg);
+        throw new Error(msg);
+      }
 
-    const hasLineItems = tasks.some(task => task.lineItems.length > 0);
-    if (!hasLineItems) {
-      setError('Please add at least one line item to a task');
-      return;
-    }
-
-    try {
-      setError(null);
-      setIsSubmitting(true);
+      try {
+        setError(null);
+        setIsSubmitting(true);
 
       const { data: userProfile } = await supabase
         .from('user_profiles')
@@ -1888,12 +1893,30 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
         await loadData();
         await handleEditEstimate(estimate.id);
       }
+
+      return estimate.id;
     } catch (err: any) {
       console.error('Error saving estimate:', err);
       setError(err.message || 'Failed to save estimate');
+      return null;
     } finally {
       setIsSubmitting(false);
+      savePromiseRef.current = null;
     }
+    })();
+
+    savePromiseRef.current = p;
+
+    if (!silent) {
+      p.catch(() => {});
+    }
+
+    return p;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveEstimate(false);
   };
 
   const generateEstimateNumber = async () => {
@@ -2407,6 +2430,16 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
     try {
       setError(null);
       setLoading(true);
+
+      // Save any pending edits first so the work order is created from the
+      // latest saved version of the estimate, not an older snapshot.
+      if (editingId === estimateToApprove) {
+        const savedId = await saveEstimate(true);
+        if (!savedId) {
+          setError('Could not save the estimate. Please fix any errors and try approving again.');
+          return;
+        }
+      }
 
       const { count: taskCount } = await supabase
         .from('estimate_tasks')
