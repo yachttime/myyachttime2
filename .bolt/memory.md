@@ -33,11 +33,12 @@
 - Push copies exact month/day, departure/arrival times, yacht, owner names/contact, "Owner trip" label; new trips start unchecked-in/out; Feb 29 → Feb 28 in non-leap years
 - Duplicate prevention: trips already on next season's calendar (same yacht, owners, dates) auto-skipped; re-running safely fills the rest
 - Permission model: only staff who can add owner trips can push; masters and staff see ALL active yachts in the push dropdown; only managers are pinned to their own yacht
-- Owner name resolution: the 2026 trips screen uses a fallback chain (linked owners → booking's saved owner name → account holder's name); push preview was updated to use this same chain so names match across screens
-- Push preview guard: a trip with no resolvable owner name cannot be selected or pushed; it's labeled "No owner name — will be skipped" (never "Unknown")
-- Owner names live in a separate owner table; its read/insert policies previously excluded the `master` role, causing "Unknown" names. Fixed by granting active masters read/create access on that existing table (no data changed)
-- Company scoping (explicit user rule): all pushed trips (and their owner entries) must keep the source trip's original company ID — no fallback to the yacht's current company; a source trip missing its company blocks the batch with a clear message and pushes nothing
-- Only owner trips are pushed — other calendar items (appointments, staff meetings) untouched
+- Owner name resolution: the 2026 trips screen uses a fallback chain (linked owners → booking's saved owner name → account holder's name); push preview uses this same chain so names match across screens
+- Push preview guard: a trip with no resolvable owner name cannot be selected or pushed; labeled "No owner name — will be skipped" (never "Unknown")
+- Owner names live in a separate owner table; read/insert policies were fixed to grant active masters read/create access (no data changed)
+- Company scoping (explicit user rule): all pushed trips (and their owner entries) keep the source trip's original company ID; a source trip missing its company blocks the batch with a clear message and pushes nothing
+- Only owner trips are pushed — other calendar items untouched
+- Calendar visibility rules (confirmed working, no changes needed): masters and staff/mechanics see all pushed dates company-wide across yachts; managers see only their assigned yacht's dates; boat owners see only their own trips on their yacht; cross-company users see nothing. Pushed trips retain original owner/company, so the original owner sees the new season's trip on their calendar
 - No DB schema changes needed; writes go through existing secure trip paths; push feature is a self-contained panel with a small refresh hook in Dashboard
 - Build verified passing after each change
 - Lucide icon availability varies by version; avoid icons not confirmed in the installed version
@@ -47,4 +48,5 @@
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links are generated from invoices, not directly from work orders
 - Prior stale-data root cause: conversion reading DB directly at approval time before save completed
-- Awaiting user validation: push preview now showing matching owner names (after hard refresh), company-ID scoping fix, masters-see-all-yachts fix, and the master-role owner-table access fix
+- Calendar visibility rules were derived from code/DB policy inspection — user has not yet independently verified owner-side visibility of pushed dates
+- Awaiting user validation: push preview owner-name matching (after hard refresh), company-ID scoping fix, masters-see-all-yachts fix, master-role owner-table access fix — user confirmed push "worked great"
