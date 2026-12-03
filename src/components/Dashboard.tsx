@@ -7306,10 +7306,12 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
         .in('yacht_id', activeYachtIds.length > 0 ? activeYachtIds : ['00000000-0000-0000-0000-000000000000'])
         .order('start_date', { ascending: false });
 
-      // Filter by yacht_id for managers and owners (but not master role)
-      if ((effectiveRole === 'manager' || effectiveRole === 'owner') && effectiveYacht) {
-  
-        bookingsQuery = bookingsQuery.eq('yacht_id', effectiveYacht.id);
+      // Managers/owners are scoped to their yacht. A master only gets a yacht
+      // scope when they explicitly pick one via Yacht View — the master's own
+      // assigned yacht must not silently empty the fleet calendar.
+      const calendarYachtScope = userProfile?.role === 'master' ? impersonatedYacht : effectiveYacht;
+      if ((effectiveRole === 'manager' || effectiveRole === 'owner') && calendarYachtScope) {
+        bookingsQuery = bookingsQuery.eq('yacht_id', calendarYachtScope.id);
       }
 
       const { data: bookingsData, error: bookingsError } = await bookingsQuery;
@@ -7328,8 +7330,8 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
         .eq('company_id', selectedCompany.id)
         .order('date', { ascending: false });
 
-      if ((effectiveRole === 'manager' || effectiveRole === 'owner') && effectiveYacht) {
-        appointmentsQuery = appointmentsQuery.eq('yacht_name', effectiveYacht.name);
+      if ((effectiveRole === 'manager' || effectiveRole === 'owner') && calendarYachtScope) {
+        appointmentsQuery = appointmentsQuery.eq('yacht_name', calendarYachtScope.name);
       }
 
       const { data: appointmentsData, error: appointmentsError } = await appointmentsQuery;
@@ -9551,7 +9553,8 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
     const dateStr = date.toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' });
     return masterCalendarBookings.filter(booking => {
       // Filter by yacht if user is owner or manager (but not staff, mechanic, or master)
-      if ((effectiveRole === 'owner' || effectiveRole === 'manager') && effectiveYacht && booking.yacht_id !== effectiveYacht.id) {
+      const calendarYachtScope = userProfile?.role === 'master' ? impersonatedYacht : effectiveYacht;
+      if ((effectiveRole === 'owner' || effectiveRole === 'manager') && calendarYachtScope && booking.yacht_id !== calendarYachtScope.id) {
         return false;
       }
 
