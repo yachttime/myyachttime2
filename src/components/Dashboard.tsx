@@ -10626,6 +10626,30 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                 )}
               </div>
 
+              {effectiveRole === 'manager' && effectiveYacht && (
+                <div className="bg-cyan-500/10 border border-cyan-500/40 rounded-2xl p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <CalendarPlus className="w-5 h-5 text-cyan-300" />
+                      <h3 className="text-lg font-semibold text-white">Off-Season Trips</h3>
+                    </div>
+                    <p className="text-sm text-cyan-100/80">
+                      Open April–October weeks for {effectiveYacht.name} and review owner requests.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setActiveTabPersisted('admin');
+                      setAdminViewPersisted('ownertrips');
+                      setSidebarOpen(false);
+                    }}
+                    className="shrink-0 bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-5 py-3 rounded-lg transition-colors"
+                  >
+                    Open Off-Season Trips
+                  </button>
+                </div>
+              )}
+
               {/* Off-Season Weeks — owners can request open weeks on their yacht */}
               {effectiveRole === 'owner' && effectiveYacht && (
                 <OffseasonOwnerView
