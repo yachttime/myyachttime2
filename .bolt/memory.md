@@ -26,7 +26,7 @@
 - Approved/locked weeks show responsible owner's name beside status label
 - Manager dashboard layout: yacht card left column; right column stacks compact "Off-Season Trips" card with Weather Forecast & Radar card directly beneath
 - Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure)
-- Pending-request cards on manager view now embed the owner picker and "Approve & Lock Week" action directly (no longer only in the admin panel); view refreshes on role change
+- Pending-request cards on manager view embed the owner picker and "Approve & Lock Week" action directly; view refreshes on role change
 
 ## Decisions, constraints & rationale
 
@@ -34,7 +34,8 @@
 - Surcharge: 15% of subtotal with configurable cap ($7,500), respected on recalculation
 - Approve & Convert saves the estimate first; shared in-flight save promise awaited; save errors block approval
 - Off-season approval with owner selection: approver picks the boat owner who receives/locks the week; owner-submitted requests auto-select that owner; manager-submitted requests require choosing an active owner assigned to that yacht
-- DB enforces approval: validates selected owner, manager's yacht, and company before locking the week
+- Owner picker eligibility widened: users classified as managers but who appear as boat owners on existing trips (e.g., ELATION's Chip Cook, Roland Rick) are now accepted in both the picker and the server-side approval validation — eligibility is based on trip ownership, not just `role=owner`
+- DB enforces approval: validates selected owner, manager's yacht, and company before locking the week; secure server-side list updated to match widened picker
 - Existing owner-assignment table reused for owner selection — no second owner system
 - "Push Calendar Same Dates": copies a yacht's owner trips into next season; exact month/day/times/owner names; Feb 29 → Feb 28; duplicates skipped; re-run safely fills rest; pushed trips keep source company ID; missing company blocks batch
 - Permission model: push button is master-only; masters/staff see ALL yachts; managers pinned to their own yacht; Off-Season panel visible to managers and staff
@@ -50,5 +51,5 @@
 - End-exclusive week fix awaits user re-test confirmation
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links generated from invoices, not directly from work orders
-- Manager-side owner picker + Approve & Lock Week on pending cards awaits user testing (May 19 ELATION request still pending as test case); earlier fix verified owner data present — missing picker was a flow issue, not missing data
+- Widened owner picker (now includes manager-owners like Chip Cook and Roland Rick) awaits user re-test: pick a previously missing name on ELATION's pending week and confirm calendar shows "Booked" with that name
 - Manager dashboard off-season card placement awaits user confirmation

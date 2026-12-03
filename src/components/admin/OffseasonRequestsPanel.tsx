@@ -124,7 +124,7 @@ export default function OffseasonRequestsPanel({
     for (const yachtId of uniqueIds) {
       if (ownerMap[yachtId]?.length) continue;
       const fromUsers = allUsers
-        .filter(user => user.yacht_id === yachtId && user.role === 'owner' && user.is_active !== false)
+        .filter(user => user.yacht_id === yachtId && (user.role === 'owner' || user.role === 'manager') && user.is_active !== false)
         .map(user => ({
           user_id: user.user_id,
           first_name: user.first_name,
