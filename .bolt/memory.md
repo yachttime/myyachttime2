@@ -14,12 +14,13 @@
 
 ## Visual design & UX direction
 
-- Vite + React frontend; views include work order editor, estimate editor, invoice detail (Invoices.tsx), Dashboard, Owner Trips screen, Master Calendar
+- Vite + React frontend; views include work order editor, estimate editor, invoice detail (Invoices.tsx), Dashboard, OwnerTripsView, Master Calendar
 - Invoice detail view and printed/PDF invoice render task name as section header with notes beneath
 - PDF generation is shared across paths (in-app print, Dashboard, email/payment links, salvage report)
 - USD currency formatting (e.g. $17,200.48)
-- Owner Trips screen has "Add Owner Trip" button; planned "Push Calendar Same Dates" button sits beside it with a single-yacht picker (one yacht at a time) and a per-trip checkbox preview list before saving
-- Confirmation UX pattern: progress during bulk operations, then a summary count (pushed / skipped); calendar and trip list refresh immediately; activity logged like manual edits
+- Owner Trips header holds "+ Add Owner Trip" and a blue "Push Calendar Same Dates" button
+- Push flow UX: single-yacht dropdown → per-trip checkbox preview list (with exact next-season landing dates; duplicates grayed out and marked "Already on next season's calendar") → summary count (pushed / skipped); calendar and trip list refresh immediately; activity logged like manual edits
+- Bulk operations pattern: progress indicator during run, summary toast at end
 
 ## Decisions, constraints & rationale
 
@@ -29,12 +30,14 @@
 - Work order total = subtotal + capped surcharge (+ tax, shop supplies, park fees)
 - Data corrections guard to only change uncapped/incorrect values
 - Approve & Convert saves the estimate first; shared in-flight save promise is awaited (not skipped) to avoid duplicate line items; save-path validation errors block approval and surface to user
-- Approved feature: "Push Calendar Same Dates" — copies a single yacht's owner trips from the most recent season with trips into the next season, always forward one year, no year picker
+- "Push Calendar Same Dates" is implemented and live: copies a single yacht's owner trips from its most recent season with trips into the next season (always forward one year, no year picker)
 - Push copies exact month/day, departure/arrival times, yacht, owner names/contact, "Owner trip" label; new trips start unchecked-in/out; Feb 29 → Feb 28 in non-leap years
-- Duplicate prevention: trips already on next season's calendar (same yacht, owners, dates) are auto-skipped; retry after interruption is safe
+- Duplicate prevention: trips already on next season's calendar (same yacht, owners, dates) are auto-skipped; re-running after interruption safely fills in the rest
 - Permission: only staff who can already add owner trips can push
-- No DB schema changes needed; writes go through existing secure trip paths
-- Build verification run after code changes
+- No DB schema changes needed; writes go through existing secure trip paths; push feature built as a self-contained panel with only a small refresh hook in the Dashboard
+- Only owner trips are pushed — other calendar items (appointments, staff meetings) untouched
+- Build verified passing after implementation
+- Lucide icon availability varies by version; avoid icons not confirmed in the installed version
 
 ## Open questions & assumptions
 
@@ -42,4 +45,4 @@
 - Payment links are generated from invoices, not directly from work orders
 - Work order/invoice identifiers previously repaired: WO000287, WO000297, INV000283 (backfilled notes; safe as no downstream invoice existed at time of earlier fixes)
 - Prior stale-data root cause: conversion reading DB directly at approval time before save completed
-- "Push Calendar Same Dates" is planned/approved but not yet implemented (build pending user switch to build mode)
+- Awaiting user validation of pushed preview dates on a real yacht

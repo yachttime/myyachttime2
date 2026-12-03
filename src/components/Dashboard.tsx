@@ -15170,6 +15170,13 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                     onSelectedYachtChange={setSelectedOwnerYachtId}
                     onSelectedUserChange={setSelectedOwnerUserId}
                     onSubmit={handleOwnerTripSubmit}
+                    onCalendarPushed={async () => {
+                      if (selectedOwnerYachtId) {
+                        await loadYachtTrips(selectedOwnerYachtId);
+                      }
+                      loadBookings();
+                      await loadMasterCalendar();
+                    }}
                   />
                 </AdminViewWrapper>
               ) : adminView === 'repairs' ? (

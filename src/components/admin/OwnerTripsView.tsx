@@ -1,6 +1,7 @@
 import { CalendarPlus, Plus, X } from 'lucide-react';
 import { Yacht, UserProfile, logYachtActivity } from '../../lib/supabase';
 import { supabase } from '../../lib/supabase';
+import PushCalendarSameDates from './PushCalendarSameDates';
 
 export interface OwnerTripForm {
   start_date: string;
@@ -29,11 +30,12 @@ interface OwnerTripsViewProps {
   onSelectedYachtChange: (id: string | null) => void;
   onSelectedUserChange: (id: string | null) => void;
   onSubmit: (e: React.FormEvent) => void;
+  onCalendarPushed?: () => void;
 }
 
 export default function OwnerTripsView({
   showForm, onToggleForm, form, onFormChange, loading, error, success,
-  allUsers, allYachts, userProfile, effectiveRole, effectiveYachtId, onSelectedYachtChange, onSelectedUserChange, onSubmit,
+  allUsers, allYachts, userProfile, effectiveRole, effectiveYachtId, onSelectedYachtChange, onSelectedUserChange, onSubmit, onCalendarPushed,
 }: OwnerTripsViewProps) {
   return (
     <>
@@ -52,6 +54,18 @@ export default function OwnerTripsView({
           {showForm ? 'Cancel' : '+ Add Owner Trip'}
         </button>
       </div>
+
+      <PushCalendarSameDates
+        allYachts={allYachts}
+        effectiveYachtId={effectiveYachtId}
+        currentUserId={currentUserId}
+        userName={
+          userProfile?.first_name && userProfile?.last_name
+            ? `${userProfile.first_name} ${userProfile.last_name}`
+            : userProfile?.email || 'Unknown'
+        }
+        onPushed={onCalendarPushed || (() => {})}
+      />
 
       {showForm && (
         <div className="bg-slate-800/50 backdrop-blur-sm rounded-2xl p-6 border border-slate-700 mb-6">
