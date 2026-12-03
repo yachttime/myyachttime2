@@ -436,8 +436,16 @@ Deno.serve(async (req: Request) => {
       let errorMessage = 'Failed to send email';
       try {
         const errorData = JSON.parse(errorText);
-        if (errorData.message) errorMessage = `Email error: ${errorData.message}`;
-      } catch {}
+        if (emailResponse.status === 429) {
+          errorMessage = 'Email service rate limit reached. Please wait a few seconds before trying again.';
+        } else if (errorData.message) {
+          errorMessage = `Email error: ${errorData.message}`;
+        }
+      } catch {
+        if (emailResponse.status === 429) {
+          errorMessage = 'Email service rate limit reached. Please wait a few seconds before trying again.';
+        }
+      }
       throw new Error(errorMessage);
     }
 

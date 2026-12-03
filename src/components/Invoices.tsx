@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Receipt, Search, Printer, Mail, DollarSign, Eye, CheckCircle, Clock, XCircle, ExternalLink, Archive, RotateCcw, RefreshCw, X, Copy, CreditCard, AlertCircle, MousePointer, Download, FileText, BarChart2, Users, ChevronDown, Pencil, Link } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useCompany } from '../contexts/CompanyContext';
@@ -150,6 +150,7 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
   const [billingManagersLoading, setBillingManagersLoading] = useState(false);
   const [sendingEmailModal, setSendingEmailModal] = useState(false);
   const [sendingSurchargeEmail, setSendingSurchargeEmail] = useState(false);
+  const surchargeEmailInFlightRef = useRef(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [checkPaymentModal, setCheckPaymentModal] = useState(false);
   const [checkPaymentLoading, setCheckPaymentLoading] = useState(false);
@@ -2086,6 +2087,7 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
   }
 
   async function handleSendSurchargeManagerEmail(invoice: Invoice) {
+    if (surchargeEmailInFlightRef.current) return;
     if (!companySurchargeManagerEmail) {
       setToast({ message: 'No surcharge manager email configured in Company Settings.', type: 'error' });
       return;
@@ -2094,6 +2096,7 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
       setToast({ message: 'This invoice has no surcharge amount.', type: 'error' });
       return;
     }
+    surchargeEmailInFlightRef.current = true;
     setSendingSurchargeEmail(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -2112,6 +2115,9 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
         }),
       });
       const result = await response.json();
+      if (response.status === 429 || result.error?.toLowerCase().includes('too many requests')) {
+        throw new Error('Email service rate limit reached. Please wait a few seconds before trying again.');
+      }
       if (!result.success) throw new Error(result.error || 'Failed to send email');
       setToast({ message: `Surcharge notification sent to ${companySurchargeManagerEmail}`, type: 'success' });
       await fetchInvoices();
@@ -2120,6 +2126,7 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to send surcharge email', type: 'error' });
     } finally {
+      surchargeEmailInFlightRef.current = false;
       setSendingSurchargeEmail(false);
     }
   }

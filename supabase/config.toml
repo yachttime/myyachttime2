@@ -73,6 +73,9 @@ verify_jwt = false
 [functions.send-bulk-email]
 verify_jwt = true
 
+[functions.send-surcharge-manager-email]
+verify_jwt = true
+
 [functions.send-checkin-notification]
 verify_jwt = true
 
