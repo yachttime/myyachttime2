@@ -20,7 +20,6 @@
 - USD currency formatting (e.g. $17,200.48)
 - Owner Trips header holds "+ Add Owner Trip" and a blue "Push Calendar Same Dates" button
 - Push flow UX: yacht dropdown → per-trip checkbox preview list (exact next-season landing dates; duplicates grayed out, marked "Already on next season's calendar") → summary count (pushed / skipped); calendar and trip list refresh immediately; activity logged like manual edits
-- Push preview shows owner names with "Unknown" fallback label when names aren't resolvable
 - Bulk operations pattern: progress indicator during run, summary toast at end
 
 ## Decisions, constraints & rationale
@@ -33,8 +32,10 @@
 - "Push Calendar Same Dates": copies a single yacht's owner trips from its most recent season with trips into next season (always forward one year, no year picker)
 - Push copies exact month/day, departure/arrival times, yacht, owner names/contact, "Owner trip" label; new trips start unchecked-in/out; Feb 29 → Feb 28 in non-leap years
 - Duplicate prevention: trips already on next season's calendar (same yacht, owners, dates) auto-skipped; re-running safely fills the rest
-- Permission model: only staff who can add owner trips can push; role-based yacht scoping — masters and staff see ALL active yachts in the push dropdown; only managers are pinned to their own yacht
-- Owner names live in a separate owner table; its read/insert policies previously excluded the `master` role, causing push previews to show "Unknown" names. Fixed by granting active masters read/create access on that existing table (no data changed). Residual "Unknown" after fix means the trip has no owner name saved in either storage location (owner table or legacy booking name field)
+- Permission model: only staff who can add owner trips can push; masters and staff see ALL active yachts in the push dropdown; only managers are pinned to their own yacht
+- Owner name resolution: the 2026 trips screen uses a fallback chain (linked owners → booking's saved owner name → account holder's name); push preview was updated to use this same chain so names match across screens
+- Push preview guard: a trip with no resolvable owner name cannot be selected or pushed; it's labeled "No owner name — will be skipped" (never "Unknown")
+- Owner names live in a separate owner table; its read/insert policies previously excluded the `master` role, causing "Unknown" names. Fixed by granting active masters read/create access on that existing table (no data changed)
 - Company scoping (explicit user rule): all pushed trips (and their owner entries) must keep the source trip's original company ID — no fallback to the yacht's current company; a source trip missing its company blocks the batch with a clear message and pushes nothing
 - Only owner trips are pushed — other calendar items (appointments, staff meetings) untouched
 - No DB schema changes needed; writes go through existing secure trip paths; push feature is a self-contained panel with a small refresh hook in Dashboard
@@ -45,6 +46,5 @@
 
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links are generated from invoices, not directly from work orders
-- Repaired identifiers: WO000287, WO000297, INV000283 (backfilled notes; safe as no downstream invoice existed)
 - Prior stale-data root cause: conversion reading DB directly at approval time before save completed
-- Awaiting user validation: pushed preview dates on a real yacht, company-ID scoping fix, masters-see-all-yachts fix, and the master-role owner-table access fix (user asked to reopen push panel after refresh; residual "Unknown" would indicate missing saved owner names)
+- Awaiting user validation: push preview now showing matching owner names (after hard refresh), company-ID scoping fix, masters-see-all-yachts fix, and the master-role owner-table access fix

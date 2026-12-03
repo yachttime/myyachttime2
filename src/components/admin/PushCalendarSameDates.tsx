@@ -23,7 +23,26 @@ interface SourceTrip {
   notes: string | null;
   company_id: string | null;
   yacht_booking_owners: { owner_name: string; owner_contact: string | null }[];
+  user_profiles: { first_name: string | null; last_name: string | null } | null;
 }
+
+// Same resolution chain as the owner trips screen: linked owners, then the
+// booking's legacy owner name, then the booking user's profile. A trip with
+// none of these must never be pushed.
+const resolveOwnerNames = (trip: SourceTrip): string[] => {
+  const linked = (trip.yacht_booking_owners || [])
+    .map(o => (o.owner_name || '').trim())
+    .filter(Boolean);
+  if (linked.length > 0) return linked;
+  const legacy = (trip.owner_name || '').trim();
+  if (legacy) return [legacy];
+  const profileName = [trip.user_profiles?.first_name, trip.user_profiles?.last_name]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  if (profileName) return [profileName];
+  return [];
+};
 
 const addOneYear = (dateStr: string) => {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -60,7 +79,7 @@ export default function PushCalendarSameDates({
     try {
       const { data, error } = await supabase
         .from('yacht_bookings')
-        .select('id, user_id, start_date, end_date, departure_time, arrival_time, owner_name, notes, company_id, yacht_booking_owners (owner_name, owner_contact)')
+        .select('id, user_id, start_date, end_date, departure_time, arrival_time, owner_name, notes, company_id, yacht_booking_owners (owner_name, owner_contact), user_profiles (first_name, last_name)')
         .eq('yacht_id', id)
         .order('start_date', { ascending: true });
 
@@ -103,7 +122,7 @@ export default function PushCalendarSameDates({
       });
 
       setPreview(flagged);
-      setSelected(new Set(flagged.filter(f => !f.exists).map(f => f.trip.id)));
+      setSelected(new Set(flagged.filter(f => !f.exists && resolveOwnerNames(f.trip).length > 0).map(f => f.trip.id)));
     } catch (err: any) {
       setError(err.message || 'Failed to load trips');
     } finally {
@@ -148,8 +167,9 @@ export default function PushCalendarSameDates({
     try {
       for (const f of toPush) {
         const trip = f.trip;
-        const owners = (trip.yacht_booking_owners || []).filter(o => o.owner_name && o.owner_name.trim());
-        if (owners.length === 0) {
+        const ownerNames = resolveOwnerNames(trip);
+        const linkedOwners = (trip.yacht_booking_owners || []).filter(o => o.owner_name && o.owner_name.trim());
+        if (ownerNames.length === 0) {
           skipped++;
         } else {
           const startDateTime = `${f.nextStart}T${trip.departure_time || '00:00'}:00`;
@@ -162,7 +182,7 @@ export default function PushCalendarSameDates({
             end_date: endDateTime,
             departure_time: trip.departure_time,
             arrival_time: trip.arrival_time,
-            owner_name: owners[0].owner_name,
+            owner_name: ownerNames[0],
             notes: 'Owner trip',
             checked_in: false,
             checked_out: false,
@@ -171,12 +191,20 @@ export default function PushCalendarSameDates({
 
           if (insertError) throw insertError;
 
-          const ownersData = owners.map(owner => ({
-            booking_id: booking.id,
-            owner_name: owner.owner_name,
-            owner_contact: owner.owner_contact || null,
-            company_id: trip.company_id,
-          }));
+          const ownersData = (linkedOwners.length > 0
+            ? linkedOwners.map(owner => ({
+                booking_id: booking.id,
+                owner_name: owner.owner_name,
+                owner_contact: owner.owner_contact || null,
+                company_id: trip.company_id,
+              }))
+            : [{
+                booking_id: booking.id,
+                owner_name: ownerNames[0],
+                owner_contact: null,
+                company_id: trip.company_id,
+              }]
+          );
 
           const { error: ownersError } = await supabase
             .from('yacht_booking_owners')
@@ -285,12 +313,14 @@ export default function PushCalendarSameDates({
           </p>
           <div className="space-y-2 mb-4 max-h-80 overflow-y-auto pr-1">
             {preview.map(({ trip, nextStart, nextEnd, exists }) => {
-              const owners = (trip.yacht_booking_owners || []).map(o => o.owner_name).join(', ') || trip.owner_name || 'Unknown';
+              const ownerNames = resolveOwnerNames(trip);
+              const noOwner = ownerNames.length === 0;
+              const blocked = exists || noOwner;
               return (
                 <label
                   key={trip.id}
                   className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                    exists
+                    blocked
                       ? 'border-slate-700 bg-slate-900/40 opacity-60 cursor-not-allowed'
                       : selected.has(trip.id)
                         ? 'border-blue-500 bg-blue-500/10'
@@ -299,8 +329,8 @@ export default function PushCalendarSameDates({
                 >
                   <input
                     type="checkbox"
-                    disabled={exists || pushing}
-                    checked={!exists && selected.has(trip.id)}
+                    disabled={blocked || pushing}
+                    checked={!blocked && selected.has(trip.id)}
                     onChange={() => toggleTrip(trip.id)}
                     className="w-4 h-4 accent-blue-500"
                   />
@@ -308,10 +338,15 @@ export default function PushCalendarSameDates({
                     <div className="text-sm text-white flex items-center gap-2 flex-wrap">
                       <span>{new Date(trip.start_date).toLocaleDateString()} – {new Date(trip.end_date).toLocaleDateString()}</span>
                       <span className="text-slate-400">·</span>
-                      <span className="text-slate-300">{owners}</span>
+                      <span className="text-slate-300">{ownerNames.length > 0 ? ownerNames.join(', ') : 'No owner name on file'}</span>
                       {exists && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 flex items-center gap-1">
                           <SkipForward className="w-3 h-3" /> Already on next season's calendar
+                        </span>
+                      )}
+                      {noOwner && (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-900/60 text-amber-300 flex items-center gap-1">
+                          <SkipForward className="w-3 h-3" /> No owner name — will be skipped
                         </span>
                       )}
                     </div>
