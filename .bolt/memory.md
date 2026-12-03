@@ -6,8 +6,8 @@
 - Internal/staff users managing the lifecycle: estimate → work order → invoice → payment
 - Domain is boat/yacht marine services; includes owner trips calendar and salvage reporting
 - Manages yacht "Owner Trips" (owner's personal use) on a Master Calendar, per yacht per season
-- Off-Season Trips feature: staff open unassigned weeks (April–October) per yacht; owners request them into pending state; staff approve — end-to-end implemented
-- Manager dashboard includes weather forecast & radar, now grouped with off-season controls
+- Off-Season Trips feature: staff open unassigned weeks (April–October) per yacht; requests enter pending state; staff approve/deny — end-to-end implemented
+- Manager dashboard includes weather forecast & radar, grouped with off-season controls
 
 ## Brand personality & voice
 
@@ -21,31 +21,33 @@
 - USD currency formatting
 - Bulk operations pattern: progress indicator during run, summary toast at end
 - Off-season UX: open weeks show "Request This Week" button; status labels "Open for Requests" (cyan), "Request Pending" (amber), "Approved — Owner Name" (teal); confirmation banner after request
-- Dedicated "Off-Season Requests" approval panel: teal button in Admin → Owner Trips with red badge count of pending requests; lists pending requests with Approve/Deny; recent decisions at bottom
+- Dedicated "Off-Season Requests" approval panel: teal button in Admin → Owner Trips with red badge count; lists pending requests with Approve/Deny; recent decisions at bottom
 - Master Calendar legend: cyan = open, amber = pending, teal = approved; legend printable
 - Approved/locked weeks show responsible owner's name beside status label
-- Manager dashboard layout: yacht card in left column; right column stacks compact "Off-Season Trips" card (opens yacht-specific controls) with the Weather Forecast & Radar card directly beneath it in the same column
-- Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure); adjacent weeks stay independent
+- Manager dashboard layout: yacht card left column; right column stacks compact "Off-Season Trips" card with Weather Forecast & Radar card directly beneath
+- Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure)
 
 ## Decisions, constraints & rationale
 
 - Invoice stores line-item snapshot at conversion incl. notes; re-saving a work order refreshes the invoiced copy
 - Surcharge: 15% of subtotal with configurable cap ($7,500), respected on recalculation
-- Approve & Convert saves the estimate first; shared in-flight save promise awaited to avoid duplicate line items; save errors block approval
-- "Push Calendar Same Dates": copies a yacht's owner trips from most recent season into next season; exact month/day, times, owner names; Feb 29 → Feb 28; duplicates auto-skipped; re-run safely fills rest
-- Permission model: push button is master-only; masters/staff see ALL yachts in push dropdown; managers pinned to their own yacht; Off-Season Trips panel visible to managers and staff
-- Owner name resolution fallback chain: linked owners → booking's saved owner name → account holder name; trip without resolvable owner name cannot be pushed
-- Pushed trips keep source trip's company ID; missing company blocks batch
-- Calendar visibility: masters/staff see company-wide; managers only their yacht; boat owners only their own trips; cross-company users see nothing
-- Off-season implementation: status marker on trip records; separate timestamped request log table; weeks = Apr 1–Oct 31 with no approved owner/manager trip; timing via `rhythmFor`; anonymous request counts enforced in DB counter; approve/deny via secure server-side DB functions; DB migration applied
+- Approve & Convert saves the estimate first; shared in-flight save promise awaited; save errors block approval
+- Off-season approval with owner selection: approver picks the boat owner who receives/locks the week; owner-submitted requests auto-select that owner; manager-submitted requests require choosing an active owner assigned to that yacht
+- DB enforces approval: validates selected owner, manager's yacht, and company before locking the week
+- Existing owner-assignment table reused for owner selection — no second owner system
+- "Push Calendar Same Dates": copies a yacht's owner trips into next season; exact month/day/times/owner names; Feb 29 → Feb 28; duplicates skipped; re-run safely fills rest; pushed trips keep source company ID; missing company blocks batch
+- Permission model: push button is master-only; masters/staff see ALL yachts; managers pinned to their own yacht; Off-Season panel visible to managers and staff
+- Owner name resolution fallback: linked owners → booking's saved owner name → account holder name; unresolvable owner blocks push
+- Calendar visibility: masters/staff company-wide; managers own yacht only; boat owners own trips only; cross-company users see nothing
+- Off-season implementation: status marker on trip records; timestamped request log table; weeks = Apr 1–Oct 31 with no approved owner/manager trip; anonymous request counts in DB counter; approve/deny via secure server-side DB functions
 - Build verified passing after each change; UI changes kept minimal
 - Lucide icon availability varies by version; avoid unconfirmed icons
 
 ## Open questions & assumptions
 
 - Must an off-season "week" always run departure day → arrival day even if not exactly 7 days?
-- Managers requesting weeks assumed to follow same pending → approve flow
-- Manager dashboard off-season card placement (weather beneath it) awaits user confirmation after refresh
 - End-exclusive week fix awaits user re-test confirmation
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links generated from invoices, not directly from work orders
+- Owner-selection approval flow awaits user testing (prior request was denied; new request needed to test)
+- Manager dashboard off-season card placement awaits user confirmation

@@ -17,6 +17,16 @@ interface RequestWithYacht extends OffseasonTripRequest {
   booking?: { start_date: string; end_date: string } | null;
 }
 
+interface OwnerOption {
+  user_id: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  yacht_id: string;
+  company_id?: string | null;
+}
+
 const fmtTimestamp = (iso: string) =>
   new Date(iso).toLocaleString('en-US', {
     timeZone: 'America/Phoenix',
@@ -24,18 +34,22 @@ const fmtTimestamp = (iso: string) =>
     hour: 'numeric', minute: '2-digit', hour12: true,
   });
 
-// "2026-05-22T18:00:00+00:00" → Arizona date, no timezone shift
 const toAZDate = (ts: string) =>
   new Date(ts).toLocaleDateString('en-CA', { timeZone: 'America/Phoenix' });
 
 const fmtDate = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+const ownerName = (owner: OwnerOption) =>
+  [owner.first_name, owner.last_name].filter(Boolean).join(' ').trim() || owner.email || 'Boat owner';
+
 export default function OffseasonRequestsPanel({
   allYachts, effectiveYachtId, effectiveRole, currentUserId, userName, onChanged,
 }: OffseasonRequestsPanelProps) {
   const [show, setShow] = useState(false);
   const [requests, setRequests] = useState<RequestWithYacht[]>([]);
+  const [ownersByYacht, setOwnersByYacht] = useState<Record<string, OwnerOption[]>>({});
+  const [selectedOwnerByRequest, setSelectedOwnerByRequest] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -50,7 +64,7 @@ export default function OffseasonRequestsPanel({
       const { data, error: err } = await supabase
         .from('offseason_trip_requests')
         .select(`
-          id, status, requested_at, requested_by, yacht_id,
+          id, status, requested_at, requested_by, yacht_id, company_id,
           yachts:yacht_id ( name ),
           booking:booking_id ( start_date, end_date ),
           user_profiles!offseason_trip_requests_requested_by_fkey ( first_name, last_name, email )
@@ -60,13 +74,41 @@ export default function OffseasonRequestsPanel({
       if (err) throw err;
 
       let all = (data || []) as unknown as RequestWithYacht[];
-      // Managers are pinned to their own yacht
       if (effectiveRole === 'manager' && effectiveYachtId) {
         all = all.filter(r => r.yacht_id === effectiveYachtId);
       }
+
+      const yachtIds = [...new Set(all.filter(r => r.status === 'pending').map(r => r.yacht_id))];
+      const ownerMap: Record<string, OwnerOption[]> = {};
+      if (yachtIds.length > 0) {
+        const { data: owners, error: ownersError } = await supabase
+          .from('user_profiles')
+          .select('user_id, first_name, last_name, email, phone, yacht_id, company_id')
+          .in('yacht_id', yachtIds)
+          .eq('role', 'owner')
+          .eq('is_active', true);
+        if (ownersError) throw ownersError;
+
+        for (const owner of (owners || []) as OwnerOption[]) {
+          if (!ownerMap[owner.yacht_id]) ownerMap[owner.yacht_id] = [];
+          ownerMap[owner.yacht_id].push(owner);
+        }
+      }
+
+      setOwnersByYacht(ownerMap);
+      setSelectedOwnerByRequest(previous => {
+        const next = { ...previous };
+        for (const request of all.filter(item => item.status === 'pending')) {
+          if (next[request.id]) continue;
+          const requesterIsOwner = ownerMap[request.yacht_id]?.some(owner => owner.user_id === request.requested_by);
+          if (requesterIsOwner) next[request.id] = request.requested_by;
+        }
+        return next;
+      });
       setRequests(canDecide ? all : []);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load off-season requests');
+    } catch (cause) {
+      console.error('off-season requests load failed', cause);
+      setError('Could not load off-season requests. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -77,25 +119,42 @@ export default function OffseasonRequestsPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show]);
 
-  const decide = async (request: RequestWithYacht, decision: 'approved' | 'denied') => {
+  const decide = async (request: RequestWithYacht, decision: 'approved' | 'denied', ownerUserId?: string) => {
     if (busyId) return;
+    if (decision === 'approved' && !ownerUserId) {
+      setError('Select a boat owner before approving the request.');
+      return;
+    }
+
     setBusyId(request.id);
     setError('');
     try {
-      const rpc = decision === 'approved' ? 'approve_offseason_request' : 'deny_offseason_request';
-      const { error: rpcError } = await supabase.rpc(rpc, { p_request_id: request.id });
-      if (rpcError) throw rpcError;
+      if (decision === 'approved') {
+        const { error: rpcError } = await supabase.rpc('approve_offseason_request', {
+          p_request_id: request.id,
+          p_owner_user_id: ownerUserId,
+        });
+        if (rpcError) throw rpcError;
+      } else {
+        const { error: rpcError } = await supabase.rpc('deny_offseason_request', { p_request_id: request.id });
+        if (rpcError) throw rpcError;
+      }
 
       const yachtName = request.yachts?.name || 'yacht';
       const requester = [request.user_profiles?.first_name, request.user_profiles?.last_name]
-        .filter(Boolean).join(' ') || 'an owner';
+        .filter(Boolean).join(' ') || request.user_profiles?.email || 'a requester';
+      const assignedOwner = ownerUserId
+        ? ownersByYacht[request.yacht_id]?.find(owner => owner.user_id === ownerUserId)
+        : null;
+      const assignedName = assignedOwner ? ownerName(assignedOwner) : requester;
       const weekLabel = request.booking?.start_date ? ` — week of ${fmtDate(toAZDate(request.booking.start_date))}` : '';
+
       try {
         await logYachtActivity(
           request.yacht_id,
           yachtName,
           decision === 'approved'
-            ? `Off-season request approved for ${requester}${weekLabel}`
+            ? `Off-season request approved for ${assignedName}${requester !== assignedName ? ` (requested by ${requester})` : ''}${weekLabel}`
             : `Off-season request denied for ${requester}`,
           currentUserId,
           userName
@@ -103,12 +162,13 @@ export default function OffseasonRequestsPanel({
       } catch { /* activity log must not block the decision */ }
 
       setMessage(decision === 'approved'
-        ? `Request approved — the week now belongs to ${requester}.`
+        ? `Request approved — the week is now locked for ${assignedName}.`
         : 'Request denied. The week is open again for other requests.');
       await loadRequests();
       onChanged();
-    } catch (err: any) {
-      setError(err.message || 'Failed to update request');
+    } catch (cause) {
+      console.error('off-season request decision failed', cause);
+      setError('Could not update the off-season request. Please try again.');
     } finally {
       setBusyId(null);
     }
@@ -160,10 +220,12 @@ export default function OffseasonRequestsPanel({
           ) : pending.length === 0 ? (
             <p className="text-slate-400 text-sm">No pending off-season requests. Owner requests will appear here as they come in.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {pending.map(r => {
                 const requesterName = [r.user_profiles?.first_name, r.user_profiles?.last_name].filter(Boolean).join(' ')
-                  || r.user_profiles?.email || 'Unknown owner';
+                  || r.user_profiles?.email || 'Unknown requester';
+                const ownerOptions = ownersByYacht[r.yacht_id] || [];
+                const selectedOwnerId = selectedOwnerByRequest[r.id] || '';
                 return (
                   <div key={r.id} className="bg-slate-900/50 border border-slate-700 rounded-lg p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -178,22 +240,42 @@ export default function OffseasonRequestsPanel({
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => decide(r, 'approved')}
-                          disabled={busyId === r.id}
-                          className="flex items-center gap-1 bg-teal-600 hover:bg-teal-500 text-white text-sm px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50"
-                        >
-                          <Check className="w-4 h-4" /> Approve
-                        </button>
-                        <button
-                          onClick={() => decide(r, 'denied')}
-                          disabled={busyId === r.id}
-                          className="flex items-center gap-1 bg-red-600/80 hover:bg-red-600 text-white text-sm px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50"
-                        >
-                          <X className="w-4 h-4" /> Deny
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => decide(r, 'denied')}
+                        disabled={busyId === r.id}
+                        className="flex items-center gap-1 bg-red-600/80 hover:bg-red-600 text-white text-sm px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        <X className="w-4 h-4" /> Deny
+                      </button>
+                    </div>
+
+                    <div className="mt-4 pt-4 border-t border-slate-700">
+                      <label className="block text-sm font-medium text-slate-300 mb-2">Assign this week to a boat owner</label>
+                      {ownerOptions.length > 0 ? (
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <select
+                            value={selectedOwnerId}
+                            onChange={event => setSelectedOwnerByRequest(previous => ({ ...previous, [r.id]: event.target.value }))}
+                            className="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-400"
+                          >
+                            <option value="">Select a boat owner</option>
+                            {ownerOptions.map(owner => (
+                              <option key={owner.user_id} value={owner.user_id}>
+                                {ownerName(owner)}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            onClick={() => decide(r, 'approved', selectedOwnerId)}
+                            disabled={busyId === r.id || !selectedOwnerId}
+                            className="flex items-center justify-center gap-1 bg-teal-600 hover:bg-teal-500 text-white text-sm px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <Check className="w-4 h-4" /> Approve & Lock Week
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-amber-300">No active boat owners are assigned to this yacht.</p>
+                      )}
                     </div>
                   </div>
                 );
@@ -211,7 +293,7 @@ export default function OffseasonRequestsPanel({
                       {r.status === 'approved' ? 'Approved' : r.status === 'denied' ? 'Denied' : 'Closed'}
                     </span>
                     <span>{r.yachts?.name || 'Yacht'}</span>
-                    <span>— {[r.user_profiles?.first_name, r.user_profiles?.last_name].filter(Boolean).join(' ') || 'owner'}</span>
+                    <span>— {[r.user_profiles?.first_name, r.user_profiles?.last_name].filter(Boolean).join(' ') || 'requester'}</span>
                     <span className="text-xs">({fmtTimestamp(r.requested_at)})</span>
                   </div>
                 ))}
