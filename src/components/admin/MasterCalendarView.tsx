@@ -134,10 +134,9 @@ function bookingColorClasses(booking: any, isDeparture: boolean) {
   const isStaff = booking.is_appointment && appointmentType === 'staff';
   if (isStaff) return { bg: 'bg-blue-500/20 border border-blue-500/30 hover:bg-blue-500/30', text: 'text-blue-300', sub: 'text-blue-400' };
   if (booking.is_appointment) return { bg: 'bg-pink-500/20 border border-pink-500/30 hover:bg-pink-500/30', text: 'text-pink-300', sub: 'text-pink-400' };
-  if (booking.is_offseason) {
+  if (booking.is_offseason && booking.offseason_status !== 'approved') {
     if (booking.offseason_status === 'open') return { bg: 'bg-cyan-500/20 border border-cyan-500/30 hover:bg-cyan-500/30', text: 'text-cyan-300', sub: 'text-cyan-400' };
     if (booking.offseason_status === 'pending') return { bg: 'bg-amber-500/20 border border-amber-500/30 hover:bg-amber-500/30', text: 'text-amber-300', sub: 'text-amber-400' };
-    if (booking.offseason_status === 'approved') return { bg: 'bg-teal-500/20 border border-teal-500/30 hover:bg-teal-500/30', text: 'text-teal-300', sub: 'text-teal-400' };
   }
   if (isDeparture) return { bg: 'bg-green-500/20 border border-green-500/30 hover:bg-green-500/30', text: 'text-green-300', sub: 'text-green-400' };
   if (!isDeparture && booking.oil_change_needed) return { bg: 'bg-yellow-500/20 border border-yellow-500/30 hover:bg-yellow-500/30', text: 'text-yellow-300', sub: 'text-yellow-400' };
@@ -403,19 +402,15 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
                     const checkDate = new Date(p.currentDate); checkDate.setHours(0,0,0,0);
                     const isDeparture = checkDate.getTime() === startDate.getTime();
                     const c = bookingColorClasses(booking, isDeparture);
-                    const offBg = booking.is_offseason
+                    const offBg = booking.is_offseason && booking.offseason_status !== 'approved'
                       ? booking.offseason_status === 'open'
                         ? 'bg-cyan-500/10 border-cyan-500/50 hover:border-cyan-500'
-                        : booking.offseason_status === 'pending'
-                          ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-500'
-                          : 'bg-teal-500/10 border-teal-500/50 hover:border-teal-500'
+                        : 'bg-amber-500/10 border-amber-500/50 hover:border-amber-500'
                       : null;
-                    const offIcon = booking.is_offseason
+                    const offIcon = booking.is_offseason && booking.offseason_status !== 'approved'
                       ? booking.offseason_status === 'open'
                         ? 'bg-cyan-500/20'
-                        : booking.offseason_status === 'pending'
-                          ? 'bg-amber-500/20'
-                          : 'bg-teal-500/20'
+                        : 'bg-amber-500/20'
                       : null;
                     const offLabel = booking.is_offseason ? offseasonSub(booking) : null;
                     const canRequestOffseason = p.isOwnerRole(p.effectiveRole)
@@ -432,7 +427,7 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
                               <div>
                                 <h4 className="font-bold text-lg">{booking.yachts?.name || 'Yacht'}</h4>
                                 <p className="text-sm text-slate-400">{booking.is_offseason ? offLabel : p.getBookingDisplayName(booking)}</p>
-                                <div className={`text-xs font-medium mt-1 ${booking.is_offseason ? 'text-cyan-400' : booking.is_appointment ? 'text-pink-400' : isDeparture ? 'text-green-400' : !isDeparture && booking.oil_change_needed ? 'text-yellow-400' : 'text-red-400'}`}>{booking.is_appointment ? 'Appointment' : offLabel || (isDeparture ? 'Departure' : 'Arrival')}</div>
+                                <div className={`text-xs font-medium mt-1 ${offIcon ? 'text-cyan-400' : booking.is_appointment ? 'text-pink-400' : isDeparture ? 'text-green-400' : !isDeparture && booking.oil_change_needed ? 'text-yellow-400' : 'text-red-400'}`}>{booking.is_appointment ? 'Appointment' : offLabel || (isDeparture ? 'Departure' : 'Arrival')}</div>
                               </div>
                             </div>
                             {booking.is_appointment ? (
