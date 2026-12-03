@@ -10626,8 +10626,9 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                 )}
               </div>
 
+              <div className="space-y-6">
               {effectiveRole === 'manager' && effectiveYacht && (
-                <div className="self-start h-fit bg-cyan-500/10 border border-cyan-500/40 rounded-2xl p-5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="self-start h-fit bg-cyan-500/10 border border-cyan-500/40 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <CalendarPlus className="w-5 h-5 text-cyan-300" />
@@ -10815,6 +10816,7 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                 ) : (
                   <div className="text-center py-8 text-slate-400">No forecast data available</div>
                 )}
+              </div>
               </div>
               </div>
 

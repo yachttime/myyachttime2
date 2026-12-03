@@ -7,6 +7,7 @@
 - Domain is boat/yacht marine services; includes owner trips calendar and salvage reporting
 - Manages yacht "Owner Trips" (owner's personal use) on a Master Calendar, per yacht per season
 - Off-Season Trips feature: staff open unassigned weeks (April–October) per yacht; owners request them into pending state; staff approve — end-to-end implemented
+- Manager dashboard includes weather forecast & radar, now grouped with off-season controls
 
 ## Brand personality & voice
 
@@ -23,7 +24,7 @@
 - Dedicated "Off-Season Requests" approval panel: teal button in Admin → Owner Trips with red badge count of pending requests; lists pending requests with Approve/Deny; recent decisions at bottom
 - Master Calendar legend: cyan = open, amber = pending, teal = approved; legend printable
 - Approved/locked weeks show responsible owner's name beside status label
-- Manager dashboard: added a visible "Off-Season Trips" card with an "Open Off-Season Trips" button that opens the manager's yacht-specific controls (e.g., ELATION) — previously this screen only exposed the Admin link
+- Manager dashboard layout: yacht card in left column; right column stacks compact "Off-Season Trips" card (opens yacht-specific controls) with the Weather Forecast & Radar card directly beneath it in the same column
 - Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure); adjacent weeks stay independent
 
 ## Decisions, constraints & rationale
@@ -32,7 +33,7 @@
 - Surcharge: 15% of subtotal with configurable cap ($7,500), respected on recalculation
 - Approve & Convert saves the estimate first; shared in-flight save promise awaited to avoid duplicate line items; save errors block approval
 - "Push Calendar Same Dates": copies a yacht's owner trips from most recent season into next season; exact month/day, times, owner names; Feb 29 → Feb 28; duplicates auto-skipped; re-run safely fills rest
-- Permission model: push button is master-only; masters/staff see ALL yachts in push dropdown; managers pinned to their own yacht; Off-Season Trips panel visible to managers and staff (previously master-only gating bug, fixed)
+- Permission model: push button is master-only; masters/staff see ALL yachts in push dropdown; managers pinned to their own yacht; Off-Season Trips panel visible to managers and staff
 - Owner name resolution fallback chain: linked owners → booking's saved owner name → account holder name; trip without resolvable owner name cannot be pushed
 - Pushed trips keep source trip's company ID; missing company blocks batch
 - Calendar visibility: masters/staff see company-wide; managers only their yacht; boat owners only their own trips; cross-company users see nothing
@@ -44,7 +45,7 @@
 
 - Must an off-season "week" always run departure day → arrival day even if not exactly 7 days?
 - Managers requesting weeks assumed to follow same pending → approve flow
-- Manager dashboard off-season card awaits user confirmation after refresh
+- Manager dashboard off-season card placement (weather beneath it) awaits user confirmation after refresh
 - End-exclusive week fix awaits user re-test confirmation
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links generated from invoices, not directly from work orders
