@@ -53,6 +53,12 @@ const addOneYear = (dateStr: string) => {
   return `${nextYear}-${String(m).padStart(2, '0')}-${String(newDay).padStart(2, '0')}`;
 };
 
+const formatBookingTime = (time: string | null): string => {
+  const value = (time || '00:00').trim();
+  const [hours = '00', minutes = '00', seconds = '00'] = value.split(':');
+  return `${hours.padStart(2, '0')}:${minutes.padStart(2, '0')}:${seconds.padStart(2, '0')}`;
+};
+
 export default function PushCalendarSameDates({
   allYachts, effectiveYachtId, effectiveRole, currentUserId, userName, onPushed,
 }: PushCalendarSameDatesProps) {
@@ -172,8 +178,8 @@ export default function PushCalendarSameDates({
         if (ownerNames.length === 0) {
           skipped++;
         } else {
-          const startDateTime = `${f.nextStart}T${trip.departure_time || '00:00'}:00`;
-          const endDateTime = `${f.nextEnd}T${trip.arrival_time || '00:00'}:00`;
+          const startDateTime = `${f.nextStart}T${formatBookingTime(trip.departure_time)}`;
+          const endDateTime = `${f.nextEnd}T${formatBookingTime(trip.arrival_time)}`;
 
           const { data: booking, error: insertError } = await supabase.from('yacht_bookings').insert({
             yacht_id: yachtId,
