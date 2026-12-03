@@ -172,20 +172,25 @@ export default function OffSeasonTrips({
       const occupiedTrip = (s: string, e: string) =>
         allRows.find(t => !t.is_offseason && overlaps(t.start_date, t.end_date, s, e)) || null;
 
+      const daysUntilArrival = (rhythm.arrDow - rhythm.depDow + 7) % 7 || 7;
+      const arrivalFor = (start: Date) => {
+        const end = new Date(start);
+        end.setDate(end.getDate() + daysUntilArrival);
+        return end;
+      };
+
       // April 1 of the season year, then advance to the first matching departure weekday
       const cursor = new Date(year, 3, 1);
       while (cursor.getDay() !== rhythm.depDow) cursor.setDate(cursor.getDate() + 1);
       // If that first week's arrival would land beyond Oct 31, start the following week
-      let firstEnd = new Date(cursor);
-      while (firstEnd.getDay() !== rhythm.arrDow) firstEnd.setDate(firstEnd.getDate() + 1);
+      const firstEnd = arrivalFor(cursor);
       if (firstEnd.getFullYear() > year || firstEnd.getMonth() > 9) {
         cursor.setDate(cursor.getDate() + 7);
       }
 
       let weekStart = new Date(cursor);
       while (true) {
-        const weekEnd = new Date(weekStart);
-        while (weekEnd.getDay() !== rhythm.arrDow) weekEnd.setDate(weekEnd.getDate() + 1);
+        const weekEnd = arrivalFor(weekStart);
         if (weekEnd.getFullYear() > year || (weekEnd.getFullYear() === year && weekEnd.getMonth() > 9)) break;
 
         const s = dateStr(weekStart);
