@@ -86,6 +86,12 @@ interface MasterCalendarViewProps {
   isManagerRole: (r: string) => boolean;
   onCalendarDateClick: (d: Date) => void;
   onEditBooking: (b: any, d: Date) => void;
+  onRequestOffseasonWeek: (b: any) => void;
+  offseasonRequestPending: boolean;
+  offseasonRequestMessage: string | null;
+  offseasonRequestError: string | null;
+  offseasonRequestBusyId: string | null;
+  onRequestMessageDismiss: () => void;
   onEditAppointment: (b: any) => void;
   selectedDayAppointments: { date: Date; bookings: any[] } | null;
   setSelectedDayAppointments: (v: { date: Date; bookings: any[] } | null) => void;
@@ -159,6 +165,9 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
     const c = bookingColorClasses(booking, isDeparture);
     const title = isStaff ? 'Staff Meeting' : booking.yachts?.name || (booking.is_appointment ? 'Walk-in Customer' : 'Yacht');
     const sub = booking.is_offseason ? offseasonSub(booking) : p.getBookingDisplayName(booking);
+    const canRequest = p.isOwnerRole(p.effectiveRole)
+      && booking.is_offseason
+      && booking.offseason_status === 'open';
     const time = booking.is_appointment
       ? `${isStaff ? 'Meeting' : 'Appt'} ${p.formatTimeOnly(booking.departure_time)}`
       : isDeparture
@@ -168,15 +177,24 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
 
     if (variant === 'compact') {
       return (
-        <div key={booking.id} onClick={(e) => { e.stopPropagation(); onClick(); }} className={`text-xs rounded px-2 py-1 cursor-pointer transition-colors truncate ${c.bg}`}>
+        <div key={booking.id} onClick={(e) => { e.stopPropagation(); if (!canRequest) onClick(); }} className={`text-xs rounded px-2 py-1 transition-colors truncate ${c.bg} ${canRequest ? 'cursor-default' : 'cursor-pointer'}`}>
           <div className={`font-medium truncate ${c.text}`}>{title}</div>
           <div className="text-slate-400 truncate">{sub}</div>
           <div className={`text-xs ${c.sub}`}>{time}</div>
+          {canRequest && (
+            <button
+              onClick={(e) => { e.stopPropagation(); p.onRequestOffseasonWeek(booking); }}
+              disabled={p.offseasonRequestPending}
+              className="mt-1 w-full bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-400/50 text-cyan-100 rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50"
+            >
+              Request This Week
+            </button>
+          )}
         </div>
       );
     }
     return (
-      <div key={booking.id} onClick={onClick} className={`rounded-lg p-3 cursor-pointer transition-colors ${c.bg}`}>
+      <div key={booking.id} onClick={() => { if (!canRequest) onClick(); }} className={`rounded-lg p-3 transition-colors ${c.bg} ${canRequest ? 'cursor-default' : 'cursor-pointer'}`}>
         <div className={`font-semibold text-sm mb-1 ${c.text}`}>{isStaff ? 'Staff Meeting' : booking.yachts?.name || 'Yacht'}</div>
         <div className="text-xs text-slate-400 mb-2">{sub}</div>
         <div className={`text-xs font-medium ${c.sub}`}>
@@ -184,6 +202,15 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
             ? `${isStaff ? 'Meeting' : 'Appointment'} ${p.convertTo12Hour(booking.departure_time)}`
             : isDeparture ? `Departure ${p.convertTo12Hour(booking.departure_time)}` : `Arrival ${p.convertTo12Hour(booking.arrival_time)}`}
         </div>
+        {canRequest && (
+          <button
+            onClick={(e) => { e.stopPropagation(); p.onRequestOffseasonWeek(booking); }}
+            disabled={p.offseasonRequestPending || p.offseasonRequestBusyId === booking.id}
+            className="mt-2 w-full bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-400/50 text-cyan-100 rounded px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
+          >
+            {p.offseasonRequestBusyId === booking.id ? 'Requesting...' : 'Request This Week'}
+          </button>
+        )}
       </div>
     );
   };
@@ -209,6 +236,22 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
               <Printer className="w-4 h-4" /> Print
             </button>
           </div>
+          {(p.offseasonRequestMessage || p.offseasonRequestError) && (
+            <div className="mt-4">
+              {p.offseasonRequestMessage && (
+                <div className="bg-cyan-500/10 border border-cyan-500/40 text-cyan-300 px-4 py-3 rounded-lg text-sm flex items-center justify-between">
+                  <span>{p.offseasonRequestMessage}</span>
+                  <button onClick={p.onRequestMessageDismiss} className="text-cyan-400 hover:text-cyan-200 ml-4">Dismiss</button>
+                </div>
+              )}
+              {p.offseasonRequestError && (
+                <div className="bg-red-500/10 border border-red-500/40 text-red-400 px-4 py-3 rounded-lg text-sm flex items-center justify-between">
+                  <span>{p.offseasonRequestError}</span>
+                  <button onClick={p.onRequestMessageDismiss} className="text-red-300 hover:text-red-200 ml-4">Dismiss</button>
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <button onClick={() => p.onNavigate('prev')} className="p-2 hover:bg-slate-700 rounded-lg transition-colors"><ChevronLeft className="w-5 h-5" /></button>
@@ -375,8 +418,11 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
                           : 'bg-teal-500/20'
                       : null;
                     const offLabel = booking.is_offseason ? offseasonSub(booking) : null;
+                    const canRequestOffseason = p.isOwnerRole(p.effectiveRole)
+                      && booking.is_offseason
+                      && booking.offseason_status === 'open';
                     return (
-                      <div key={booking.id} onClick={() => booking.is_appointment ? p.onEditAppointment(booking) : p.onEditBooking(booking, p.currentDate)} className={`border rounded-lg p-4 cursor-pointer transition-all ${offBg || (booking.is_appointment ? 'bg-pink-500/10 border-pink-500/50 hover:border-pink-500' : isDeparture ? 'bg-green-500/10 border-green-500/50 hover:border-green-500' : !isDeparture && booking.oil_change_needed ? 'bg-yellow-500/10 border-yellow-500/50 hover:border-yellow-500' : 'bg-red-500/10 border-red-500/50 hover:border-red-500')}`}>
+                      <div key={booking.id} onClick={() => { if (!canRequestOffseason) booking.is_appointment ? p.onEditAppointment(booking) : p.onEditBooking(booking, p.currentDate); }} className={`border rounded-lg p-4 transition-all ${canRequestOffseason ? 'cursor-default' : 'cursor-pointer'} ${offBg || (booking.is_appointment ? 'bg-pink-500/10 border-pink-500/50 hover:border-pink-500' : isDeparture ? 'bg-green-500/10 border-green-500/50 hover:border-green-500' : !isDeparture && booking.oil_change_needed ? 'bg-yellow-500/10 border-yellow-500/50 hover:border-yellow-500' : 'bg-red-500/10 border-red-500/50 hover:border-red-500')}`}>
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <div className="flex items-center gap-3 mb-3">
@@ -414,6 +460,15 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
                                     </div>
                                     <p className="text-sm text-yellow-100/90 whitespace-pre-wrap">{booking.oil_change_notes}</p>
                                   </div>
+                                )}
+                                {canRequestOffseason && (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); p.onRequestOffseasonWeek(booking); }}
+                                    disabled={p.offseasonRequestPending || p.offseasonRequestBusyId === booking.id}
+                                    className="mt-3 w-full bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-400/50 text-cyan-100 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50"
+                                  >
+                                    {p.offseasonRequestBusyId === booking.id ? 'Requesting...' : 'Request This Week'}
+                                  </button>
                                 )}
                               </>
                             )}

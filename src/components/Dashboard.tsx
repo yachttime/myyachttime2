@@ -790,6 +790,9 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
   const [staffAppointmentSuccess, setStaffAppointmentSuccess] = useState(false);
   const [staffAppointmentError, setStaffAppointmentError] = useState('');
   const [editBookingError, setEditBookingError] = useState('');
+  const [offseasonRequestBusyId, setOffseasonRequestBusyId] = useState<string | null>(null);
+  const [offseasonRequestMessage, setOffseasonRequestMessage] = useState<string | null>(null);
+  const [offseasonRequestError, setOffseasonRequestError] = useState<string | null>(null);
   const [editingAppointment, setEditingAppointment] = useState<Appointment | null>(null);
   const [editAppointmentForm, setEditAppointmentForm] = useState({
     date: '',
@@ -9284,6 +9287,46 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
       return `${firstName} ${lastName}`.trim() || booking.user_profiles.email || 'Unknown';
     }
     return 'Unknown';
+  };
+
+  const handleRequestOffseasonWeek = async (booking: any) => {
+    if (!user || !effectiveYacht) return;
+    setOffseasonRequestBusyId(booking.id);
+    setOffseasonRequestError(null);
+    try {
+      const { error: insertError } = await supabase
+        .from('offseason_trip_requests')
+        .insert({
+          booking_id: booking.id,
+          yacht_id: booking.yacht_id,
+          company_id: selectedCompany?.id || null,
+        });
+      if (insertError) throw insertError;
+
+      try {
+        await logYachtActivity(
+          booking.yacht_id,
+          booking.yachts?.name || effectiveYacht.name,
+          `Off-season week requested: ${toAZDateStr(booking.start_date)} to ${toAZDateStr(booking.end_date)}`,
+          user.id,
+          `${userProfile?.first_name || ''} ${userProfile?.last_name || ''}`.trim() || userProfile?.email || 'Unknown'
+        );
+      } catch { /* activity log must not block the request */ }
+
+      setOffseasonRequestMessage(`Request submitted for the week of ${toAZDateStr(booking.start_date)} — it stays pending until a manager approves it.`);
+      await loadMasterCalendar();
+    } catch (err: any) {
+      if (err?.code === '42501' || (err?.message || '').includes('row-level security')) {
+        setOffseasonRequestError('You can only request weeks for your own yacht.');
+      } else if ((err?.message || '').includes('duplicate key')) {
+        setOffseasonRequestError('You already have a request in for this week.');
+      } else {
+        setOffseasonRequestError('Could not submit the request. Please try again.');
+      }
+      console.error('handleRequestOffseasonWeek error:', err);
+    } finally {
+      setOffseasonRequestBusyId(null);
+    }
   };
 
   const handleEditBooking = (booking: any, clickedDate?: Date) => {
@@ -18160,6 +18203,12 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                     isManagerRole={isManagerRole}
                     onCalendarDateClick={handleCalendarDateClick}
                     onEditBooking={handleEditBooking}
+                    onRequestOffseasonWeek={handleRequestOffseasonWeek}
+                    offseasonRequestPending={offseasonRequestBusyId !== null}
+                    offseasonRequestBusyId={offseasonRequestBusyId}
+                    offseasonRequestMessage={offseasonRequestMessage}
+                    offseasonRequestError={offseasonRequestError}
+                    onRequestMessageDismiss={() => { setOffseasonRequestMessage(null); setOffseasonRequestError(null); }}
                     onEditAppointment={handleEditAppointment}
                     selectedDayAppointments={selectedDayAppointments}
                     setSelectedDayAppointments={setSelectedDayAppointments}

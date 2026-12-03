@@ -3,6 +3,7 @@ import { Yacht, UserProfile, logYachtActivity } from '../../lib/supabase';
 import { supabase } from '../../lib/supabase';
 import PushCalendarSameDates from './PushCalendarSameDates';
 import OffSeasonTrips from './OffSeasonTrips';
+import OffseasonRequestsPanel from './OffseasonRequestsPanel';
 
 export interface OwnerTripForm {
   start_date: string;
@@ -55,6 +56,21 @@ export default function OwnerTripsView({
           {showForm ? 'Cancel' : '+ Add Owner Trip'}
         </button>
       </div>
+
+      {(effectiveRole === 'master' || effectiveRole === 'staff' || effectiveRole === 'manager') && (
+        <OffseasonRequestsPanel
+          allYachts={allYachts}
+          effectiveYachtId={effectiveYachtId}
+          effectiveRole={effectiveRole}
+          currentUserId={currentUserId}
+          userName={
+            userProfile?.first_name && userProfile?.last_name
+              ? `${userProfile.first_name} ${userProfile.last_name}`
+              : userProfile?.email || 'Unknown'
+          }
+          onChanged={onCalendarPushed || (() => {})}
+        />
+      )}
 
       {effectiveRole === 'master' && (
         <>
