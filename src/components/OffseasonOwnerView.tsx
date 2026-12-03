@@ -227,8 +227,8 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
         <div className="space-y-2">
           {weeks.map(w => {
             const isMine = !!w.myRequest;
-            const othersAlsoRequesting = isStaffLike(effectiveRole) ? false : (w.pendingCount > (w.myRequest?.status === 'pending' ? 1 : 0));
-            const multiPending = w.pendingCount > 1;
+            const otherPendingCount = Math.max(0, w.pendingCount - (w.myRequest?.status === 'pending' ? 1 : 0));
+            const othersAlsoRequesting = !isStaffLike(effectiveRole) && otherPendingCount > 0;
             return (
               <div key={w.bookingId} className="bg-slate-900/50 border border-slate-700 rounded-lg p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -245,7 +245,7 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    {w.status === 'open' && !isMine && (
+                    {(w.status === 'open' || w.status === 'pending') && !isMine && (
                       <button
                         onClick={() => requestWeek(w)}
                         disabled={busyId === w.bookingId}
@@ -283,8 +283,10 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
                   <div className="mt-3 pt-3 border-t border-slate-700 flex items-center gap-2 text-sm text-slate-300">
                     <Users className="w-4 h-4 text-slate-500" />
                     <span>
-                      More than one owner is requesting this week.
-                      {multiPending && w.myRequest?.status === 'pending' && (
+                      {otherPendingCount > 1
+                        ? 'More than one other owner is requesting this week.'
+                        : 'Another owner is requesting this week.'}
+                      {w.myRequest?.status === 'pending' && (
                         <> Your request was placed {fmtTimestamp(w.myRequest.requested_at)}.</>
                       )}
                     </span>
