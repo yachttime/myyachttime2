@@ -50,7 +50,7 @@ export default function OffseasonRequestsPanel({
       const { data, error: err } = await supabase
         .from('offseason_trip_requests')
         .select(`
-          id, status, requested_at, requested_by,
+          id, status, requested_at, requested_by, yacht_id,
           yachts:yacht_id ( name ),
           booking:booking_id ( start_date, end_date ),
           user_profiles!offseason_trip_requests_requested_by_fkey ( first_name, last_name, email )
