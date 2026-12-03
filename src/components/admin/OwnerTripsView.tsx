@@ -35,7 +35,7 @@ interface OwnerTripsViewProps {
 
 export default function OwnerTripsView({
   showForm, onToggleForm, form, onFormChange, loading, error, success,
-  allUsers, allYachts, userProfile, effectiveRole, effectiveYachtId, onSelectedYachtChange, onSelectedUserChange, onSubmit, onCalendarPushed,
+  allUsers, allYachts, userProfile, effectiveRole, effectiveYachtId, currentUserId, onSelectedYachtChange, onSelectedUserChange, onSubmit, onCalendarPushed,
 }: OwnerTripsViewProps) {
   return (
     <>
