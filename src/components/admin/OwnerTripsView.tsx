@@ -73,33 +73,33 @@ export default function OwnerTripsView({
       )}
 
       {effectiveRole === 'master' && (
-        <>
-          <PushCalendarSameDates
-            allYachts={allYachts}
-            effectiveYachtId={effectiveYachtId}
-            effectiveRole={effectiveRole}
-            currentUserId={currentUserId}
-            userName={
-              userProfile?.first_name && userProfile?.last_name
-                ? `${userProfile.first_name} ${userProfile.last_name}`
-                : userProfile?.email || 'Unknown'
-            }
-            onPushed={onCalendarPushed || (() => {})}
-          />
+        <PushCalendarSameDates
+          allYachts={allYachts}
+          effectiveYachtId={effectiveYachtId}
+          effectiveRole={effectiveRole}
+          currentUserId={currentUserId}
+          userName={
+            userProfile?.first_name && userProfile?.last_name
+              ? `${userProfile.first_name} ${userProfile.last_name}`
+              : userProfile?.email || 'Unknown'
+          }
+          onPushed={onCalendarPushed || (() => {})}
+        />
+      )}
 
-          <OffSeasonTrips
-            allYachts={allYachts}
-            effectiveYachtId={effectiveYachtId}
-            effectiveRole={effectiveRole}
-            currentUserId={currentUserId}
-            userName={
-              userProfile?.first_name && userProfile?.last_name
-                ? `${userProfile.first_name} ${userProfile.last_name}`
-                : userProfile?.email || 'Unknown'
-            }
-            onChanged={onCalendarPushed || (() => {})}
-          />
-        </>
+      {(effectiveRole === 'master' || effectiveRole === 'staff' || effectiveRole === 'manager') && (
+        <OffSeasonTrips
+          allYachts={allYachts}
+          effectiveYachtId={effectiveYachtId}
+          effectiveRole={effectiveRole}
+          currentUserId={currentUserId}
+          userName={
+            userProfile?.first_name && userProfile?.last_name
+              ? `${userProfile.first_name} ${userProfile.last_name}`
+              : userProfile?.email || 'Unknown'
+          }
+          onChanged={onCalendarPushed || (() => {})}
+        />
       )}
 
       {showForm && (

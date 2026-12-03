@@ -35,7 +35,8 @@
 - Surcharge: 15% of subtotal with configurable cap ($7,500), applied at creation and respected on recalculation
 - Approve & Convert saves the estimate first; shared in-flight save promise awaited to avoid duplicate line items; save errors block approval
 - "Push Calendar Same Dates": copies a yacht's owner trips from most recent season into next season; exact month/day, times, owner names; Feb 29 → Feb 28; duplicates auto-skipped; re-running safely fills rest
-- Permission model: only staff who can add owner trips can push; masters/staff see ALL yachts in push dropdown; managers pinned to their own yacht; push and "open/close week" controls are master-only
+- Permission model: only staff who can add owner trips can push; masters/staff see ALL yachts in push dropdown; managers pinned to their own yacht; push button is master-only
+- Visibility gating fix: the "Off-Season Trips" open/close panel was previously gated master-only in the Owner Trips screen even though the tool supported managers; now shown to managers and staff (managers see their own yacht only). Approval panel already visible to managers. Push button remains master-only.
 - Owner name resolution fallback chain: linked owners → booking's saved owner name → account holder name; trip without resolvable owner name cannot be pushed
 - Pushed trips keep source trip's company ID; missing company blocks batch with clear message
 - Calendar visibility rules: masters/staff see all company-wide dates; managers only their yacht; boat owners only their own trips; cross-company users see nothing
@@ -45,7 +46,7 @@
   - Approve saves owner name on booking; deny returns week to "open" if no other requests
   - Anonymous request counts enforced in DB counter so identities can't leak
   - Approve/deny runs through secure server-side DB functions; DB migration applied; TypeScript types updated
-- Bug fix (open week overlap): opening one week (e.g. May 26–Jun 2) incorrectly showed 3 adjacent weeks as open because calendar treated arrival date as overlapping next week's departure; fixed via end-exclusive range logic
+- Bug fix (open week overlap): opening one week incorrectly showed 3 adjacent weeks as open; fixed via end-exclusive range logic
 - Build verified passing after each change
 - Lucide icon availability varies by version; avoid icons not confirmed in the installed version
 - UI changes kept minimal — smallest possible edits to existing rendering
@@ -55,6 +56,7 @@
 - Unresolved: must an off-season "week" always run the yacht's departure day → arrival day even if not exactly 7 days?
 - Managers requesting weeks assumed to follow the same pending → approve flow
 - Owner-side visibility of pushed dates and the request-button UX has not been independently verified by the user yet
-- End-exclusive week fix (May 26–Jun 2 case) awaits user re-test confirmation
+- End-exclusive week fix awaits user re-test confirmation
+- Visibility fix for manager access to Off-Season Trips panel awaits user confirmation after reload
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links generated from invoices, not directly from work orders
