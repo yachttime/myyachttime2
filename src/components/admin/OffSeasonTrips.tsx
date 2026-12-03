@@ -196,9 +196,9 @@ export default function OffSeasonTrips({
         return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.email || null;
       };
 
-      // Two intervals overlap when each starts before the other ends.
+      // Arrival and departure on the same date are a handoff, not an overlap.
       const overlaps = (bStart: string, bEnd: string, wStart: string, wEnd: string) =>
-        bStart.slice(0, 10) <= wEnd && bEnd.slice(0, 10) >= wStart;
+        bStart.slice(0, 10) < wEnd && bEnd.slice(0, 10) > wStart;
       const occupiedTrip = (s: string, e: string) =>
         regularBookings.find(t => overlaps(t.start_date, t.end_date, s, e)) || null;
 
