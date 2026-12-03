@@ -108,7 +108,7 @@ export default function OffSeasonTrips({
           is_offseason, offseason_status,
           offseason_trip_requests (
             id, status, requested_at, requested_by,
-            user_profiles ( first_name, last_name, email )
+            user_profiles!offseason_trip_requests_requested_by_fkey ( first_name, last_name, email )
           )
         `)
         .eq('yacht_id', id)
@@ -272,17 +272,6 @@ export default function OffSeasonTrips({
     setBusy(true);
     setError('');
     try {
-      const { error: upErr } = await supabase
-        .from('offseason_trip_requests')
-        .update({
-          status: decision,
-          decided_at: new Date().toISOString(),
-          decided_by: currentUserId,
-        })
-        .eq('id', request.id)
-        .eq('status', 'pending');
-      if (upErr) throw upErr;
-
       if (decision === 'approved') {
         const { error: approveErr } = await supabase.rpc('approve_offseason_request', {
           p_request_id: request.id,
