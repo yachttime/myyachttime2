@@ -159,6 +159,8 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
   });
 
   const [tasks, setTasks] = useState<EstimateTask[]>([]);
+  const tasksRef = useRef<EstimateTask[]>([]);
+  tasksRef.current = tasks;
   const [showTaskForm, setShowTaskForm] = useState(false);
   const [taskFormPosition, setTaskFormPosition] = useState<'top' | 'bottom'>('top');
   const [editingTaskIndex, setEditingTaskIndex] = useState<number | null>(null);
@@ -1532,73 +1534,73 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
     setFilteredParts([]);
   };
 
-  const calculateSubtotal = () => {
-    return tasks.reduce((sum, task) =>
+  const calculateSubtotal = (taskList: EstimateTask[] = tasks) => {
+    return taskList.reduce((sum, task) =>
       sum + task.lineItems.reduce((taskSum, item) => taskSum + item.total_price, 0), 0
     );
   };
 
-  const calculateTaxableSubtotal = () => {
-    return tasks.reduce((sum, task) =>
+  const calculateTaxableSubtotal = (taskList: EstimateTask[] = tasks) => {
+    return taskList.reduce((sum, task) =>
       sum + task.lineItems.reduce((taskSum, item) =>
         item.is_taxable ? taskSum + item.total_price : taskSum, 0), 0
     );
   };
 
-  const calculateSurchargeableSubtotal = () => {
-    return tasks.reduce((sum, task) => {
+  const calculateSurchargeableSubtotal = (taskList: EstimateTask[] = tasks) => {
+    return taskList.reduce((sum, task) => {
       if (!task.apply_surcharge) return sum;
       return sum + task.lineItems.reduce((taskSum, item) => taskSum + item.total_price, 0);
     }, 0);
   };
 
-  const calculateDiscount = () => {
+  const calculateDiscount = (taskList: EstimateTask[] = tasks) => {
     const pct = parseFloat(formData.discount_percentage || '0');
     if (!pct || pct <= 0) return 0;
-    return calculateSubtotal() * (pct / 100);
+    return calculateSubtotal(taskList) * (pct / 100);
   };
 
-  const calculateDiscountedSubtotal = () => {
-    return calculateSubtotal() - calculateDiscount();
+  const calculateDiscountedSubtotal = (taskList: EstimateTask[] = tasks) => {
+    return calculateSubtotal(taskList) - calculateDiscount(taskList);
   };
 
-  const calculateDiscountedTaxableSubtotal = () => {
-    const subtotal = calculateSubtotal();
-    const taxableSubtotal = calculateTaxableSubtotal();
+  const calculateDiscountedTaxableSubtotal = (taskList: EstimateTask[] = tasks) => {
+    const subtotal = calculateSubtotal(taskList);
+    const taxableSubtotal = calculateTaxableSubtotal(taskList);
     if (subtotal === 0) return 0;
-    const discountRatio = calculateDiscountedSubtotal() / subtotal;
+    const discountRatio = calculateDiscountedSubtotal(taskList) / subtotal;
     return taxableSubtotal * discountRatio;
   };
 
-  const calculateSalesTax = () => {
-    return calculateDiscountedTaxableSubtotal() * parseFloat(formData.sales_tax_rate || '0');
+  const calculateSalesTax = (taskList: EstimateTask[] = tasks) => {
+    return calculateDiscountedTaxableSubtotal(taskList) * parseFloat(formData.sales_tax_rate || '0');
   };
 
-  const calculateShopSupplies = () => {
+  const calculateShopSupplies = (taskList: EstimateTask[] = tasks) => {
     if (!formData.apply_shop_supplies) return 0;
-    return calculateDiscountedSubtotal() * parseFloat(formData.shop_supplies_rate || '0');
+    return calculateDiscountedSubtotal(taskList) * parseFloat(formData.shop_supplies_rate || '0');
   };
 
-  const calculateParkFees = () => {
+  const calculateParkFees = (taskList: EstimateTask[] = tasks) => {
     if (!formData.apply_park_fees) return 0;
-    return calculateDiscountedSubtotal() * parseFloat(formData.park_fees_rate || '0');
+    return calculateDiscountedSubtotal(taskList) * parseFloat(formData.park_fees_rate || '0');
   };
 
-  const calculateSurcharge = () => {
-    const subtotal = calculateSubtotal();
+  const calculateSurcharge = (taskList: EstimateTask[] = tasks) => {
+    const subtotal = calculateSubtotal(taskList);
     const discountedSurchargeable = subtotal === 0 ? 0 :
-      calculateSurchargeableSubtotal() * (calculateDiscountedSubtotal() / subtotal);
+      calculateSurchargeableSubtotal(taskList) * (calculateDiscountedSubtotal(taskList) / subtotal);
     const calculated = discountedSurchargeable * parseFloat(formData.surcharge_rate || '0');
     const cap = formData.surcharge_cap !== '' ? parseFloat(formData.surcharge_cap) : null;
     return cap != null && calculated > cap ? cap : calculated;
   };
 
-  const calculateTotal = () => {
-    const discountedSubtotal = calculateDiscountedSubtotal();
-    const salesTax = calculateSalesTax();
-    const shopSupplies = calculateShopSupplies();
-    const parkFees = calculateParkFees();
-    const surcharge = calculateSurcharge();
+  const calculateTotal = (taskList: EstimateTask[] = tasks) => {
+    const discountedSubtotal = calculateDiscountedSubtotal(taskList);
+    const salesTax = calculateSalesTax(taskList);
+    const shopSupplies = calculateShopSupplies(taskList);
+    const parkFees = calculateParkFees(taskList);
+    const surcharge = calculateSurcharge(taskList);
     return discountedSubtotal + salesTax + shopSupplies + parkFees + surcharge;
   };
 
@@ -1610,13 +1612,14 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
   const saveEstimate = (silent: boolean): Promise<string | null> => {
     if (savePromiseRef.current) return savePromiseRef.current;
     const p = (async (): Promise<string | null> => {
-      if (tasks.length === 0) {
+      const currentTasks = tasksRef.current;
+      if (currentTasks.length === 0) {
         const msg = 'Please add at least one task';
         setError(msg);
         throw new Error(msg);
       }
 
-      const hasLineItems = tasks.some(task => task.lineItems.length > 0);
+      const hasLineItems = currentTasks.some(task => task.lineItems.length > 0);
       if (!hasLineItems) {
         const msg = 'Please add at least one line item to a task';
         setError(msg);
@@ -1634,19 +1637,19 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
         .maybeSingle();
       const userCompanyId = userProfile?.selected_company_id || userProfile?.company_id || null;
 
-      const subtotal = calculateSubtotal();
+      const subtotal = calculateSubtotal(currentTasks);
       const discountPercentage = formData.discount_percentage !== '' ? parseFloat(formData.discount_percentage) : null;
-      const discountAmount = calculateDiscount() > 0 ? calculateDiscount() : null;
+      const discountAmount = calculateDiscount(currentTasks) > 0 ? calculateDiscount(currentTasks) : null;
       const salesTaxRate = parseFloat(formData.sales_tax_rate);
-      const salesTaxAmount = calculateSalesTax();
+      const salesTaxAmount = calculateSalesTax(currentTasks);
       const shopSuppliesRate = parseFloat(formData.shop_supplies_rate);
-      const shopSuppliesAmount = calculateShopSupplies();
+      const shopSuppliesAmount = calculateShopSupplies(currentTasks);
       const parkFeesRate = parseFloat(formData.park_fees_rate);
-      const parkFeesAmount = calculateParkFees();
+      const parkFeesAmount = calculateParkFees(currentTasks);
       const surchargeRate = parseFloat(formData.surcharge_rate);
       const surchargeCap = formData.surcharge_cap !== '' ? parseFloat(formData.surcharge_cap) : null;
-      const surchargeAmount = calculateSurcharge();
-      const totalAmount = calculateTotal();
+      const surchargeAmount = calculateSurcharge(currentTasks);
+      const totalAmount = calculateTotal(currentTasks);
 
       let estimate;
 
@@ -1701,7 +1704,7 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
         // Atomically replace all tasks and line items via a single SECURITY DEFINER function.
         // This prevents the duplication bug where a silent delete failure causes new items
         // to stack on top of old ones.
-        const tasksJson = tasks.map((task, i) => ({
+        const tasksJson = currentTasks.map((task, i) => ({
           task_name: task.task_name,
           task_overview: task.task_overview,
           task_order: i,
@@ -1792,8 +1795,8 @@ export function Estimates({ userId, onCreateSalvageReport }: EstimatesProps) {
       // already handled this — so skip the insert loop entirely.
       if (!currentEditingId) {
         const taskCompanyId = estimate.company_id || userCompanyId;
-        for (let i = 0; i < tasks.length; i++) {
-          const task = tasks[i];
+        for (let i = 0; i < currentTasks.length; i++) {
+          const task = currentTasks[i];
           const taskId = crypto.randomUUID();
 
           const { error: taskError } = await supabase
