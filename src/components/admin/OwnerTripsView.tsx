@@ -56,31 +56,35 @@ export default function OwnerTripsView({
         </button>
       </div>
 
-      <PushCalendarSameDates
-        allYachts={allYachts}
-        effectiveYachtId={effectiveYachtId}
-        effectiveRole={effectiveRole}
-        currentUserId={currentUserId}
-        userName={
-          userProfile?.first_name && userProfile?.last_name
-            ? `${userProfile.first_name} ${userProfile.last_name}`
-            : userProfile?.email || 'Unknown'
-        }
-        onPushed={onCalendarPushed || (() => {})}
-      />
+      {effectiveRole === 'master' && (
+        <>
+          <PushCalendarSameDates
+            allYachts={allYachts}
+            effectiveYachtId={effectiveYachtId}
+            effectiveRole={effectiveRole}
+            currentUserId={currentUserId}
+            userName={
+              userProfile?.first_name && userProfile?.last_name
+                ? `${userProfile.first_name} ${userProfile.last_name}`
+                : userProfile?.email || 'Unknown'
+            }
+            onPushed={onCalendarPushed || (() => {})}
+          />
 
-      <OffSeasonTrips
-        allYachts={allYachts}
-        effectiveYachtId={effectiveYachtId}
-        effectiveRole={effectiveRole}
-        currentUserId={currentUserId}
-        userName={
-          userProfile?.first_name && userProfile?.last_name
-            ? `${userProfile.first_name} ${userProfile.last_name}`
-            : userProfile?.email || 'Unknown'
-        }
-        onChanged={onCalendarPushed || (() => {})}
-      />
+          <OffSeasonTrips
+            allYachts={allYachts}
+            effectiveYachtId={effectiveYachtId}
+            effectiveRole={effectiveRole}
+            currentUserId={currentUserId}
+            userName={
+              userProfile?.first_name && userProfile?.last_name
+                ? `${userProfile.first_name} ${userProfile.last_name}`
+                : userProfile?.email || 'Unknown'
+            }
+            onChanged={onCalendarPushed || (() => {})}
+          />
+        </>
+      )}
 
       {showForm && (
         <div className="bg-slate-800/50 backdrop-blur-sm rounded-2xl p-6 border border-slate-700 mb-6">
