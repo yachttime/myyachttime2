@@ -2,6 +2,7 @@ import { CalendarPlus, Plus, X } from 'lucide-react';
 import { Yacht, UserProfile, logYachtActivity } from '../../lib/supabase';
 import { supabase } from '../../lib/supabase';
 import PushCalendarSameDates from './PushCalendarSameDates';
+import OffSeasonTrips from './OffSeasonTrips';
 
 export interface OwnerTripForm {
   start_date: string;
@@ -22,7 +23,6 @@ interface OwnerTripsViewProps {
   allUsers: any[];
   allYachts: Yacht[];
   userProfile: UserProfile | null;
-  effectiveRole?: string;
   effectiveRole?: string;
   effectiveYachtId?: string | null;
   currentUserId?: string;
@@ -67,6 +67,19 @@ export default function OwnerTripsView({
             : userProfile?.email || 'Unknown'
         }
         onPushed={onCalendarPushed || (() => {})}
+      />
+
+      <OffSeasonTrips
+        allYachts={allYachts}
+        effectiveYachtId={effectiveYachtId}
+        effectiveRole={effectiveRole}
+        currentUserId={currentUserId}
+        userName={
+          userProfile?.first_name && userProfile?.last_name
+            ? `${userProfile.first_name} ${userProfile.last_name}`
+            : userProfile?.email || 'Unknown'
+        }
+        onChanged={onCalendarPushed || (() => {})}
       />
 
       {showForm && (

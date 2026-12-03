@@ -128,10 +128,21 @@ function bookingColorClasses(booking: any, isDeparture: boolean) {
   const isStaff = booking.is_appointment && appointmentType === 'staff';
   if (isStaff) return { bg: 'bg-blue-500/20 border border-blue-500/30 hover:bg-blue-500/30', text: 'text-blue-300', sub: 'text-blue-400' };
   if (booking.is_appointment) return { bg: 'bg-pink-500/20 border border-pink-500/30 hover:bg-pink-500/30', text: 'text-pink-300', sub: 'text-pink-400' };
+  if (booking.is_offseason) {
+    if (booking.offseason_status === 'open') return { bg: 'bg-cyan-500/20 border border-cyan-500/30 hover:bg-cyan-500/30', text: 'text-cyan-300', sub: 'text-cyan-400' };
+    if (booking.offseason_status === 'pending') return { bg: 'bg-amber-500/20 border border-amber-500/30 hover:bg-amber-500/30', text: 'text-amber-300', sub: 'text-amber-400' };
+    if (booking.offseason_status === 'approved') return { bg: 'bg-teal-500/20 border border-teal-500/30 hover:bg-teal-500/30', text: 'text-teal-300', sub: 'text-teal-400' };
+  }
   if (isDeparture) return { bg: 'bg-green-500/20 border border-green-500/30 hover:bg-green-500/30', text: 'text-green-300', sub: 'text-green-400' };
   if (!isDeparture && booking.oil_change_needed) return { bg: 'bg-yellow-500/20 border border-yellow-500/30 hover:bg-yellow-500/30', text: 'text-yellow-300', sub: 'text-yellow-400' };
   return { bg: 'bg-red-500/20 border border-red-500/30 hover:bg-red-500/30', text: 'text-red-300', sub: 'text-red-400' };
 }
+
+const offseasonSub = (booking: any): string => {
+  if (booking.offseason_status === 'approved') return 'Off-Season Trip';
+  if (booking.offseason_status === 'pending') return 'Off-Season — Request Pending';
+  return 'Off-Season — Open for Requests';
+};
 
 export default function MasterCalendarView(props: MasterCalendarViewProps) {
   const p = props;
@@ -147,7 +158,7 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
     const isStaff = booking.is_appointment && appointmentType === 'staff';
     const c = bookingColorClasses(booking, isDeparture);
     const title = isStaff ? 'Staff Meeting' : booking.yachts?.name || (booking.is_appointment ? 'Walk-in Customer' : 'Yacht');
-    const sub = p.getBookingDisplayName(booking);
+    const sub = booking.is_offseason ? offseasonSub(booking) : p.getBookingDisplayName(booking);
     const time = booking.is_appointment
       ? `${isStaff ? 'Meeting' : 'Appt'} ${p.formatTimeOnly(booking.departure_time)}`
       : isDeparture
@@ -238,6 +249,9 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
                 {[['green', 'Departure'], ['red', 'Arrival'], ['yellow', 'Arrival (Oil Change Needed)']].map(([c, label]) => (
                   <div key={c} className="flex items-center gap-2"><div className={`w-4 h-4 rounded bg-${c}-500/30 border border-${c}-500/50`} /><span className="text-sm text-slate-300">{label}</span></div>
                 ))}
+                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded bg-cyan-500/30 border border-cyan-500/50" /><span className="text-sm text-slate-300">Off-Season — Open</span></div>
+                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded bg-amber-500/30 border border-amber-500/50" /><span className="text-sm text-slate-300">Off-Season — Pending</span></div>
+                <div className="flex items-center gap-2"><div className="w-4 h-4 rounded bg-teal-500/30 border border-teal-500/50" /><span className="text-sm text-slate-300">Off-Season — Approved</span></div>
                 {showStaffFilters && (
                   <>
                     <div className="flex items-center gap-2"><div className="w-4 h-4 rounded bg-pink-500/30 border border-pink-500/50" /><span className="text-sm text-slate-300">Customer Appointment</span></div>
@@ -346,18 +360,33 @@ export default function MasterCalendarView(props: MasterCalendarViewProps) {
                     const checkDate = new Date(p.currentDate); checkDate.setHours(0,0,0,0);
                     const isDeparture = checkDate.getTime() === startDate.getTime();
                     const c = bookingColorClasses(booking, isDeparture);
+                    const offBg = booking.is_offseason
+                      ? booking.offseason_status === 'open'
+                        ? 'bg-cyan-500/10 border-cyan-500/50 hover:border-cyan-500'
+                        : booking.offseason_status === 'pending'
+                          ? 'bg-amber-500/10 border-amber-500/50 hover:border-amber-500'
+                          : 'bg-teal-500/10 border-teal-500/50 hover:border-teal-500'
+                      : null;
+                    const offIcon = booking.is_offseason
+                      ? booking.offseason_status === 'open'
+                        ? 'bg-cyan-500/20'
+                        : booking.offseason_status === 'pending'
+                          ? 'bg-amber-500/20'
+                          : 'bg-teal-500/20'
+                      : null;
+                    const offLabel = booking.is_offseason ? offseasonSub(booking) : null;
                     return (
-                      <div key={booking.id} onClick={() => booking.is_appointment ? p.onEditAppointment(booking) : p.onEditBooking(booking, p.currentDate)} className={`border rounded-lg p-4 cursor-pointer transition-all ${booking.is_appointment ? 'bg-pink-500/10 border-pink-500/50 hover:border-pink-500' : isDeparture ? 'bg-green-500/10 border-green-500/50 hover:border-green-500' : !isDeparture && booking.oil_change_needed ? 'bg-yellow-500/10 border-yellow-500/50 hover:border-yellow-500' : 'bg-red-500/10 border-red-500/50 hover:border-red-500'}`}>
+                      <div key={booking.id} onClick={() => booking.is_appointment ? p.onEditAppointment(booking) : p.onEditBooking(booking, p.currentDate)} className={`border rounded-lg p-4 cursor-pointer transition-all ${offBg || (booking.is_appointment ? 'bg-pink-500/10 border-pink-500/50 hover:border-pink-500' : isDeparture ? 'bg-green-500/10 border-green-500/50 hover:border-green-500' : !isDeparture && booking.oil_change_needed ? 'bg-yellow-500/10 border-yellow-500/50 hover:border-yellow-500' : 'bg-red-500/10 border-red-500/50 hover:border-red-500')}`}>
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <div className="flex items-center gap-3 mb-3">
-                              <div className={`p-2 rounded-lg ${booking.is_appointment ? 'bg-pink-500/20' : isDeparture ? 'bg-green-500/20' : !isDeparture && booking.oil_change_needed ? 'bg-yellow-500/20' : 'bg-red-500/20'}`}>
-                                {booking.is_appointment ? <CalendarPlus className="w-5 h-5 text-pink-500" /> : <Ship className={`w-5 h-5 ${isDeparture ? 'text-green-500' : !isDeparture && booking.oil_change_needed ? 'text-yellow-500' : 'text-red-500'}`} />}
+                              <div className={`p-2 rounded-lg ${offIcon || (booking.is_appointment ? 'bg-pink-500/20' : isDeparture ? 'bg-green-500/20' : !isDeparture && booking.oil_change_needed ? 'bg-yellow-500/20' : 'bg-red-500/20')}`}>
+                                {booking.is_appointment ? <CalendarPlus className="w-5 h-5 text-pink-500" /> : <Ship className={`w-5 h-5 ${offIcon ? 'text-cyan-400' : isDeparture ? 'text-green-500' : !isDeparture && booking.oil_change_needed ? 'text-yellow-500' : 'text-red-500'}`} />}
                               </div>
                               <div>
                                 <h4 className="font-bold text-lg">{booking.yachts?.name || 'Yacht'}</h4>
-                                <p className="text-sm text-slate-400">{p.getBookingDisplayName(booking)}</p>
-                                <div className={`text-xs font-medium mt-1 ${booking.is_appointment ? 'text-pink-400' : isDeparture ? 'text-green-400' : !isDeparture && booking.oil_change_needed ? 'text-yellow-400' : 'text-red-400'}`}>{booking.is_appointment ? 'Appointment' : isDeparture ? 'Departure' : 'Arrival'}</div>
+                                <p className="text-sm text-slate-400">{booking.is_offseason ? offLabel : p.getBookingDisplayName(booking)}</p>
+                                <div className={`text-xs font-medium mt-1 ${booking.is_offseason ? 'text-cyan-400' : booking.is_appointment ? 'text-pink-400' : isDeparture ? 'text-green-400' : !isDeparture && booking.oil_change_needed ? 'text-yellow-400' : 'text-red-400'}`}>{booking.is_appointment ? 'Appointment' : offLabel || (isDeparture ? 'Departure' : 'Arrival')}</div>
                               </div>
                             </div>
                             {booking.is_appointment ? (

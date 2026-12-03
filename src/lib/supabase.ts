@@ -146,6 +146,24 @@ export interface YachtBookingOwner {
   created_at: string;
 }
 
+export interface OffseasonTripRequest {
+  id: string;
+  booking_id: string;
+  yacht_id: string;
+  requested_by: string;
+  status: 'pending' | 'approved' | 'denied' | 'closed';
+  requested_at: string;
+  decided_at?: string | null;
+  decided_by?: string | null;
+  company_id?: string | null;
+  created_at: string;
+  user_profiles?: {
+    first_name?: string;
+    last_name?: string;
+    email?: string;
+  } | null;
+}
+
 export interface YachtBooking {
   id: string;
   yacht_id: string;
@@ -161,6 +179,8 @@ export interface YachtBooking {
   arrival_time?: string;
   oil_change_needed?: boolean;
   oil_change_notes?: string | null;
+  is_offseason?: boolean;
+  offseason_status?: 'open' | 'pending' | 'approved' | null;
   created_at: string;
   updated_at: string;
   yacht_booking_owners?: YachtBookingOwner[];

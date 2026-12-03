@@ -28,6 +28,7 @@ import { FleetTripDatesReport } from './FleetTripDatesReport';
 import { EmailComposeModal } from './EmailComposeModal';
 import { YachtQRCode, printAllQRCodesAvery5168 } from './YachtQRCode';
 import { StaffCalendar } from './StaffCalendar';
+import OffseasonOwnerView from './OffseasonOwnerView';
 import { TimeClock } from './TimeClock';
 import { EstimatingDashboard } from './EstimatingDashboard';
 import { PasswordChange } from './PasswordChange';
@@ -10557,6 +10558,16 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                   </div>
                 )}
               </div>
+
+              {/* Off-Season Weeks — owners can request open weeks on their yacht */}
+              {effectiveRole === 'owner' && effectiveYacht && (
+                <OffseasonOwnerView
+                  yacht={effectiveYacht}
+                  currentUserId={user?.id}
+                  userName={`${userProfile?.first_name || ''} ${userProfile?.last_name || ''}`.trim() || userProfile?.email || 'Unknown'}
+                  effectiveRole={effectiveRole}
+                />
+              )}
 
               {/* Current Weather Conditions - NWS Detailed Forecast & Radar */}
               <div className="bg-slate-800/50 backdrop-blur-sm rounded-2xl p-6 border border-slate-700">
