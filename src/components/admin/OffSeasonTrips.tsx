@@ -25,6 +25,22 @@ interface OffseasonBooking {
   offseason_trip_requests: OffseasonTripRequest[];
 }
 
+interface CalendarBooking {
+  start_date: string;
+  end_date: string;
+  notes: string | null;
+  owner_name: string | null;
+  user_id: string | null;
+  is_offseason: boolean | null;
+}
+
+interface BookingProfile {
+  user_id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+}
+
 interface SeasonWeek {
   label: string;
   start: string; // YYYY-MM-DD departure date
@@ -122,13 +138,16 @@ export default function OffSeasonTrips({
 
       if (error) throw error;
 
-      const { data: allTrips } = await supabase
+      const { data: allTrips, error: allTripsError } = await supabase
         .from('yacht_bookings')
-        .select('start_date, end_date, departure_time, arrival_time, notes, owner_name, is_offseason')
+        .select('start_date, end_date, departure_time, arrival_time, notes, owner_name, user_id, is_offseason')
         .eq('yacht_id', id)
         .order('start_date', { ascending: false });
 
-      const ownerTrips = (allTrips || []).filter(t => t.notes === 'Owner trip');
+      if (allTripsError) throw allTripsError;
+
+      const calendarBookings = (allTrips || []) as CalendarBooking[];
+      const ownerTrips = calendarBookings.filter(t => t.notes === 'Owner trip');
 
       // Most common departure weekday + time and arrival offset among this yacht's owner trips
       const rhythms = new Map<string, number>();
@@ -158,19 +177,30 @@ export default function OffSeasonTrips({
       // arrival lands on or before Oct 31.
       const built: SeasonWeek[] = [];
       const seasonBookings = (bookings || []) as OffseasonBooking[];
-      const allRows = (allTrips || []) as Array<{
-        start_date: string;
-        end_date: string;
-        owner_name: string | null;
-        is_offseason: boolean | null;
-      }>;
+      const regularBookings = calendarBookings.filter(t => t.is_offseason !== true && t.notes !== 'Off-season trip');
+      const profileIds = [...new Set(regularBookings.map(t => t.user_id).filter((value): value is string => Boolean(value)))];
+      let profiles: BookingProfile[] = [];
+      if (profileIds.length > 0) {
+        const { data: profileRows, error: profilesError } = await supabase
+          .from('user_profiles')
+          .select('user_id, first_name, last_name, email')
+          .in('user_id', profileIds);
+        if (profilesError) throw profilesError;
+        profiles = (profileRows || []) as BookingProfile[];
+      }
+      const profileByUserId = new Map(profiles.map(profile => [profile.user_id, profile]));
+      const bookingOwnerName = (booking: CalendarBooking) => {
+        const savedName = booking.owner_name?.trim();
+        if (savedName) return savedName;
+        const profile = booking.user_id ? profileByUserId.get(booking.user_id) : undefined;
+        return [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.email || null;
+      };
 
-      // Two intervals overlap when each starts before the other ends
-      // (date-only string compare works for YYYY-MM-DD).
+      // Two intervals overlap when each starts before the other ends.
       const overlaps = (bStart: string, bEnd: string, wStart: string, wEnd: string) =>
         bStart.slice(0, 10) <= wEnd && bEnd.slice(0, 10) >= wStart;
       const occupiedTrip = (s: string, e: string) =>
-        allRows.find(t => !t.is_offseason && overlaps(t.start_date, t.end_date, s, e)) || null;
+        regularBookings.find(t => overlaps(t.start_date, t.end_date, s, e)) || null;
 
       const daysUntilArrival = (rhythm.arrDow - rhythm.depDow + 7) % 7 || 7;
       const arrivalFor = (start: Date) => {
@@ -203,7 +233,7 @@ export default function OffSeasonTrips({
           end: e,
           booking: match,
           occupied: !!occupied,
-          occupiedOwnerName: occupied?.owner_name?.trim() || null,
+          occupiedOwnerName: occupied ? bookingOwnerName(occupied) : null,
         });
 
         weekStart.setDate(weekStart.getDate() + 7);
@@ -425,7 +455,7 @@ export default function OffSeasonTrips({
                         )}
                         {week.occupied && (
                           <span className="text-xs px-2 py-0.5 rounded bg-slate-600/40 text-slate-300 border border-slate-500/30">
-                            Week in use by {week.occupiedOwnerName || 'owner/manager'}
+                            Booked{week.occupiedOwnerName ? ` — ${week.occupiedOwnerName}` : ''}
                           </span>
                         )}
                       </div>
