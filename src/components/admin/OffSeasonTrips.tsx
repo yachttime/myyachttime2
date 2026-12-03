@@ -19,6 +19,7 @@ interface OffseasonBooking {
   departure_time: string | null;
   arrival_time: string | null;
   company_id: string | null;
+  owner_name: string | null;
   offseason_status: 'open' | 'pending' | 'approved' | null;
   is_offseason: boolean;
   offseason_trip_requests: OffseasonTripRequest[];
@@ -30,6 +31,7 @@ interface SeasonWeek {
   end: string;   // YYYY-MM-DD arrival date
   booking: OffseasonBooking | null;
   occupied: boolean; // a regular owner/manager trip overlaps this week
+  occupiedOwnerName: string | null;
 }
 
 interface YachtRhythm {
@@ -105,7 +107,7 @@ export default function OffSeasonTrips({
       const { data: bookings, error } = await supabase
         .from('yacht_bookings')
         .select(`
-          id, start_date, end_date, departure_time, arrival_time, company_id,
+          id, start_date, end_date, departure_time, arrival_time, company_id, owner_name,
           is_offseason, offseason_status,
           offseason_trip_requests (
             id, status, requested_at, requested_by,
@@ -122,7 +124,7 @@ export default function OffSeasonTrips({
 
       const { data: allTrips } = await supabase
         .from('yacht_bookings')
-        .select('start_date, end_date, departure_time, arrival_time, notes, is_offseason')
+        .select('start_date, end_date, departure_time, arrival_time, notes, owner_name, is_offseason')
         .eq('yacht_id', id)
         .order('start_date', { ascending: false });
 
@@ -156,14 +158,19 @@ export default function OffSeasonTrips({
       // arrival lands on or before Oct 31.
       const built: SeasonWeek[] = [];
       const seasonBookings = (bookings || []) as OffseasonBooking[];
-      const allRows = (allTrips || []) as Array<{ start_date: string; end_date: string; is_offseason: boolean | null }>;
+      const allRows = (allTrips || []) as Array<{
+        start_date: string;
+        end_date: string;
+        owner_name: string | null;
+        is_offseason: boolean | null;
+      }>;
 
       // Two intervals overlap when each starts before the other ends
       // (date-only string compare works for YYYY-MM-DD).
       const overlaps = (bStart: string, bEnd: string, wStart: string, wEnd: string) =>
         bStart.slice(0, 10) <= wEnd && bEnd.slice(0, 10) >= wStart;
-      const occupiedByTrip = (s: string, e: string) =>
-        allRows.some(t => !t.is_offseason && overlaps(t.start_date, t.end_date, s, e));
+      const occupiedTrip = (s: string, e: string) =>
+        allRows.find(t => !t.is_offseason && overlaps(t.start_date, t.end_date, s, e)) || null;
 
       // April 1 of the season year, then advance to the first matching departure weekday
       const cursor = new Date(year, 3, 1);
@@ -184,12 +191,14 @@ export default function OffSeasonTrips({
         const s = dateStr(weekStart);
         const e = dateStr(weekEnd);
         const match = seasonBookings.find(b => overlaps(b.start_date, b.end_date, s, e)) || null;
+        const occupied = occupiedTrip(s, e);
         built.push({
           label: `${fmtDate(s)} → ${fmtDate(e)}`,
           start: s,
           end: e,
           booking: match,
-          occupied: occupiedByTrip(s, e),
+          occupied: !!occupied,
+          occupiedOwnerName: occupied?.owner_name?.trim() || null,
         });
 
         weekStart.setDate(weekStart.getDate() + 7);
@@ -387,6 +396,11 @@ export default function OffSeasonTrips({
               {weeks.map(week => {
                 const b = week.booking;
                 const pending = (b?.offseason_trip_requests || []).filter(r => r.status === 'pending');
+                const approvedRequest = (b?.offseason_trip_requests || []).find(r => r.status === 'approved');
+                const ownerName = b?.owner_name?.trim()
+                  || [approvedRequest?.user_profiles?.first_name, approvedRequest?.user_profiles?.last_name].filter(Boolean).join(' ')
+                  || approvedRequest?.user_profiles?.email
+                  || null;
                 return (
                   <div key={week.start} className="bg-slate-900/50 border border-slate-700 rounded-lg p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -400,10 +414,14 @@ export default function OffSeasonTrips({
                           <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">{pending.length} pending request{pending.length === 1 ? '' : 's'}</span>
                         )}
                         {b?.offseason_status === 'approved' && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">Approved</span>
+                          <span className="text-xs px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                            Approved{ownerName ? ` — ${ownerName}` : ''}
+                          </span>
                         )}
                         {week.occupied && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-slate-600/40 text-slate-300 border border-slate-500/30">Week in use by owner/manager</span>
+                          <span className="text-xs px-2 py-0.5 rounded bg-slate-600/40 text-slate-300 border border-slate-500/30">
+                            Week in use by {week.occupiedOwnerName || 'owner/manager'}
+                          </span>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
