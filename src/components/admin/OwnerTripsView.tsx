@@ -60,6 +60,7 @@ export default function OwnerTripsView({
       {(effectiveRole === 'master' || effectiveRole === 'staff' || effectiveRole === 'manager') && (
         <OffseasonRequestsPanel
           allYachts={allYachts}
+          allUsers={allUsers}
           effectiveYachtId={effectiveYachtId}
           effectiveRole={effectiveRole}
           currentUserId={currentUserId}

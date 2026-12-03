@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 
 interface OffseasonRequestsPanelProps {
   allYachts: Yacht[];
+  allUsers: any[];
   effectiveYachtId?: string | null;
   effectiveRole?: string;
   currentUserId?: string;
@@ -44,7 +45,7 @@ const ownerName = (owner: OwnerOption) =>
   [owner.first_name, owner.last_name].filter(Boolean).join(' ').trim() || owner.email || 'Boat owner';
 
 export default function OffseasonRequestsPanel({
-  allYachts, effectiveYachtId, effectiveRole, currentUserId, userName, onChanged,
+  allYachts, allUsers, effectiveYachtId, effectiveRole, currentUserId, userName, onChanged,
 }: OffseasonRequestsPanelProps) {
   const [show, setShow] = useState(false);
   const [requests, setRequests] = useState<RequestWithYacht[]>([]);
@@ -78,23 +79,7 @@ export default function OffseasonRequestsPanel({
         all = all.filter(r => r.yacht_id === effectiveYachtId);
       }
 
-      const yachtIds = [...new Set(all.filter(r => r.status === 'pending').map(r => r.yacht_id))];
-      const ownerMap: Record<string, OwnerOption[]> = {};
-      if (yachtIds.length > 0) {
-        const { data: owners, error: ownersError } = await supabase
-          .from('user_profiles')
-          .select('user_id, first_name, last_name, email, phone, yacht_id, company_id')
-          .in('yacht_id', yachtIds)
-          .eq('role', 'owner')
-          .eq('is_active', true);
-        if (ownersError) throw ownersError;
-
-        for (const owner of (owners || []) as OwnerOption[]) {
-          if (!ownerMap[owner.yacht_id]) ownerMap[owner.yacht_id] = [];
-          ownerMap[owner.yacht_id].push(owner);
-        }
-      }
-
+      const ownerMap = await loadOwnerOptions(all.filter(r => r.status === 'pending').map(r => r.yacht_id));
       setOwnersByYacht(ownerMap);
       setSelectedOwnerByRequest(previous => {
         const next = { ...previous };
@@ -112,6 +97,47 @@ export default function OffseasonRequestsPanel({
     } finally {
       setLoading(false);
     }
+  };
+
+  // Owners come from the secure server function first; the Owner Trips screen's
+  // already-loaded user list is the fallback so the picker never goes empty.
+  const loadOwnerOptions = async (yachtIds: string[]): Promise<Record<string, OwnerOption[]>> => {
+    const uniqueIds = [...new Set(yachtIds.filter(Boolean))];
+    const ownerMap: Record<string, OwnerOption[]> = {};
+    if (uniqueIds.length === 0) return ownerMap;
+
+    try {
+      const results = await Promise.all(
+        uniqueIds.map(yachtId =>
+          supabase.rpc('list_offseason_owner_options', { p_yacht_id: yachtId })
+        )
+      );
+      for (let i = 0; i < uniqueIds.length; i++) {
+        const { data, error: rpcError } = results[i];
+        if (rpcError || !data) continue;
+        ownerMap[uniqueIds[i]] = data as OwnerOption[];
+      }
+    } catch (cause) {
+      console.error('owner options rpc failed', cause);
+    }
+
+    for (const yachtId of uniqueIds) {
+      if (ownerMap[yachtId]?.length) continue;
+      const fromUsers = allUsers
+        .filter(user => user.yacht_id === yachtId && user.role === 'owner' && user.is_active !== false)
+        .map(user => ({
+          user_id: user.user_id,
+          first_name: user.first_name,
+          last_name: user.last_name,
+          email: user.email,
+          phone: user.phone,
+          yacht_id: user.yacht_id,
+          company_id: user.company_id,
+        }));
+      if (fromUsers.length > 0) ownerMap[yachtId] = fromUsers;
+    }
+
+    return ownerMap;
   };
 
   useEffect(() => {
