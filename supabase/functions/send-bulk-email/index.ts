@@ -224,7 +224,9 @@ Deno.serve(async (req: Request) => {
         const errorText = await emailResponse.text();
         console.error('Resend API error:', errorText);
         let errorMessage = 'Failed to send email via Resend';
-        try {
+        if (emailResponse.status === 429 || errorText.toLowerCase().includes('too many requests')) {
+          errorMessage = 'Email service rate limit reached. Please wait a few seconds before trying again.';
+        } else try {
           const errorData = JSON.parse(errorText);
           if (errorData.message) {
             errorMessage = `Resend Error: ${errorData.message}`;
@@ -254,6 +256,11 @@ Deno.serve(async (req: Request) => {
       const sentEmails: Array<{ email: string; id: string }> = [];
 
       for (let i = 0; i < recipients.length; i += CONCURRENCY) {
+        // Resend allows ~10 requests/second; 5 concurrent sends complete quickly,
+        // so pause between chunks to stay under the limit.
+        if (i > 0) {
+          await new Promise(resolve => setTimeout(resolve, 1100));
+        }
         const chunk = recipients.slice(i, i + CONCURRENCY);
         const chunkResults = await Promise.all(chunk.map(async (recipient, idxInChunk) => {
           const emailPayload: any = {
@@ -281,7 +288,9 @@ Deno.serve(async (req: Request) => {
             const errorText = await emailResponse.text();
             console.error('Resend email API error:', errorText);
             let errorMessage = 'Failed to send email via Resend';
-            try {
+            if (emailResponse.status === 429 || errorText.toLowerCase().includes('too many requests')) {
+              errorMessage = 'Email service rate limit reached. Please wait a few seconds before trying again.';
+            } else try {
               const errorData = JSON.parse(errorText);
               if (errorData.message) {
                 errorMessage = `Resend Error: ${errorData.message}`;

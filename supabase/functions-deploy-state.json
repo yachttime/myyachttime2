@@ -107,7 +107,7 @@
     },
     "send-bulk-email": {
       "hasChanged": false,
-      "hash": "f30ddb16c9c2410dd7ae4714198a6cac5a41e2faaf5589aa755263a959f1f8d9a257b264ec2605d1daace3e4bee60bd285f279da20d55cd11820360ef628542d"
+      "hash": "013d54061f926ab32beb19f85ed7ce6843d6f8c1c879a404370a7041bd599363a257b264ec2605d1daace3e4bee60bd285f279da20d55cd11820360ef628542d"
     },
     "send-checkin-notification": {
       "hasChanged": false,

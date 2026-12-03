@@ -29,6 +29,7 @@ export function EmailComposeModal({ isOpen, onClose, recipients, ccRecipients = 
   const [selectedRecipients, setSelectedRecipients] = useState<Set<string>>(new Set());
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sendInFlightRef = useRef(false);
   const [manualCc, setManualCc] = useState<string[]>([]);
   const [ccInput, setCcInput] = useState('');
 
@@ -146,6 +147,7 @@ export function EmailComposeModal({ isOpen, onClose, recipients, ccRecipients = 
   };
 
   const handleSend = async () => {
+    if (sendInFlightRef.current) return;
     if (!subject.trim() || !message.trim()) {
       alert('Please enter both subject and message');
       return;
@@ -160,6 +162,7 @@ export function EmailComposeModal({ isOpen, onClose, recipients, ccRecipients = 
       return;
     }
 
+    sendInFlightRef.current = true;
     setSending(true);
 
     try {
@@ -219,6 +222,9 @@ export function EmailComposeModal({ isOpen, onClose, recipients, ccRecipients = 
           if (errorBody && typeof errorBody.error === 'string') {
             errorMessage = errorBody.error;
           }
+          if (response.status === 429 || errorMessage.toLowerCase().includes('too many requests')) {
+            errorMessage = 'Email service rate limit reached. Please wait a few seconds before trying again.';
+          }
         } catch {
           // response body wasn't JSON; keep default message
         }
@@ -242,6 +248,7 @@ export function EmailComposeModal({ isOpen, onClose, recipients, ccRecipients = 
         alert(msg);
       }
     } finally {
+      sendInFlightRef.current = false;
       setSending(false);
     }
   };
