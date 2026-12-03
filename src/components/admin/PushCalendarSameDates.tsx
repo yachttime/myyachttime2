@@ -131,6 +131,11 @@ export default function PushCalendarSameDates({
       return;
     }
 
+    if (toPush.some(({ trip }) => !trip.company_id)) {
+      setError('One or more selected trips is missing its original company. No trips were pushed.');
+      return;
+    }
+
     setPushing(true);
     setProgress(0);
     setError('');
@@ -160,7 +165,7 @@ export default function PushCalendarSameDates({
             notes: 'Owner trip',
             checked_in: false,
             checked_out: false,
-            company_id: trip.company_id || yacht.company_id,
+            company_id: trip.company_id,
           }).select().single();
 
           if (insertError) throw insertError;
@@ -169,7 +174,7 @@ export default function PushCalendarSameDates({
             booking_id: booking.id,
             owner_name: owner.owner_name,
             owner_contact: owner.owner_contact || null,
-            company_id: trip.company_id || yacht.company_id,
+            company_id: trip.company_id,
           }));
 
           const { error: ownersError } = await supabase
