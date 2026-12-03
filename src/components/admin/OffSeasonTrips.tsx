@@ -29,6 +29,7 @@ interface SeasonWeek {
   start: string; // YYYY-MM-DD departure date
   end: string;   // YYYY-MM-DD arrival date
   booking: OffseasonBooking | null;
+  occupied: boolean; // a regular owner/manager trip overlaps this week
 }
 
 interface YachtRhythm {
@@ -121,7 +122,7 @@ export default function OffSeasonTrips({
 
       const { data: allTrips } = await supabase
         .from('yacht_bookings')
-        .select('start_date, end_date, departure_time, arrival_time, notes')
+        .select('start_date, end_date, departure_time, arrival_time, notes, is_offseason')
         .eq('yacht_id', id)
         .order('start_date', { ascending: false });
 
@@ -155,6 +156,14 @@ export default function OffSeasonTrips({
       // arrival lands on or before Oct 31.
       const built: SeasonWeek[] = [];
       const seasonBookings = (bookings || []) as OffseasonBooking[];
+      const allRows = (allTrips || []) as Array<{ start_date: string; end_date: string; is_offseason: boolean | null }>;
+
+      // Two intervals overlap when each starts before the other ends
+      // (date-only string compare works for YYYY-MM-DD).
+      const overlaps = (bStart: string, bEnd: string, wStart: string, wEnd: string) =>
+        bStart.slice(0, 10) <= wEnd && bEnd.slice(0, 10) >= wStart;
+      const occupiedByTrip = (s: string, e: string) =>
+        allRows.some(t => !t.is_offseason && overlaps(t.start_date, t.end_date, s, e));
 
       // April 1 of the season year, then advance to the first matching departure weekday
       const cursor = new Date(year, 3, 1);
@@ -174,12 +183,13 @@ export default function OffSeasonTrips({
 
         const s = dateStr(weekStart);
         const e = dateStr(weekEnd);
-        const match = seasonBookings.find(b => b.start_date.slice(0, 10) === s);
+        const match = seasonBookings.find(b => overlaps(b.start_date, b.end_date, s, e)) || null;
         built.push({
           label: `${fmtDate(s)} → ${fmtDate(e)}`,
           start: s,
           end: e,
-          booking: match || null,
+          booking: match,
+          occupied: occupiedByTrip(s, e),
         });
 
         weekStart.setDate(weekStart.getDate() + 7);
@@ -392,9 +402,12 @@ export default function OffSeasonTrips({
                         {b?.offseason_status === 'approved' && (
                           <span className="text-xs px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">Approved</span>
                         )}
+                        {week.occupied && (
+                          <span className="text-xs px-2 py-0.5 rounded bg-slate-600/40 text-slate-300 border border-slate-500/30">Week in use by owner/manager</span>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
-                        {!b && (
+                        {!b && !week.occupied && (
                           <button
                             onClick={() => openWeek(week)}
                             disabled={busy}
