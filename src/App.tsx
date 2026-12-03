@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { CompanyProvider } from './contexts/CompanyContext';
 import { RoleImpersonationProvider } from './contexts/RoleImpersonationContext';
@@ -21,28 +21,16 @@ import { CameraWall } from './components/CameraWall';
 import { StaffApp } from './components/staff/StaffApp';
 
 function ProfileLoadFallback({ onSignOut, onRetry }: { onSignOut: () => void; onRetry: () => Promise<void> }) {
-  const [countdown, setCountdown] = useState(8);
   const [retrying, setRetrying] = useState(false);
-  const attemptRef = useRef(0);
-
-  useEffect(() => {
-    if (countdown <= 0) {
-      handleRetry();
-      return;
-    }
-    const t = setTimeout(() => setCountdown(c => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [countdown]);
 
   const handleRetry = async () => {
     if (retrying) return;
-    attemptRef.current += 1;
     setRetrying(true);
     try {
       await onRetry();
-    } catch {}
-    setRetrying(false);
-    setCountdown(10);
+    } finally {
+      setRetrying(false);
+    }
   };
 
   return (
@@ -58,19 +46,16 @@ function ProfileLoadFallback({ onSignOut, onRetry }: { onSignOut: () => void; on
           )}
         </div>
         <h2 className="text-xl font-semibold text-white mb-2">Connecting to server...</h2>
-        <p className="text-slate-400 text-sm mb-2">
-          {retrying ? 'Retrying...' : `Retrying automatically in ${countdown}s`}
+        <p className="text-slate-400 text-sm mb-6">
+          {retrying ? 'Retrying...' : 'Your profile could not be loaded.'}
         </p>
-        {attemptRef.current > 0 && (
-          <p className="text-slate-500 text-xs mb-6">Attempt {attemptRef.current + 1} — server may be temporarily slow</p>
-        )}
         <div className="flex flex-col gap-3 mt-6">
           <button
             onClick={handleRetry}
             disabled={retrying}
             className="px-6 py-3 bg-amber-500 hover:bg-amber-400 text-slate-900 font-semibold rounded-lg transition-colors disabled:opacity-50"
           >
-            {retrying ? 'Retrying...' : 'Retry Now'}
+            {retrying ? 'Retrying...' : 'Retry'}
           </button>
           <button onClick={onSignOut} className="px-6 py-3 text-slate-400 hover:text-white transition-colors text-sm">
             Sign Out
