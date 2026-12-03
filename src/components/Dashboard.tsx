@@ -10651,8 +10651,8 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                 </div>
               )}
 
-              {/* Off-Season Weeks — owners can request open weeks on their yacht */}
-              {effectiveRole === 'owner' && effectiveYacht && (
+              {/* Off-Season Weeks — owners (and manager-owners) can request open weeks on their yacht */}
+              {(effectiveRole === 'owner' || effectiveRole === 'manager') && effectiveYacht && (
                 <OffseasonOwnerView
                   yacht={effectiveYacht}
                   currentUserId={user?.id}
