@@ -23,7 +23,7 @@ interface SourceTrip {
   notes: string | null;
   company_id: string | null;
   yacht_booking_owners: { owner_name: string; owner_contact: string | null }[];
-  user_profiles: { first_name: string | null; last_name: string | null } | null;
+  user_profiles: { first_name: string | null; last_name: string | null; role: string | null } | null;
 }
 
 // Same resolution chain as the owner trips screen: linked owners, then the
@@ -85,14 +85,16 @@ export default function PushCalendarSameDates({
     try {
       const { data, error } = await supabase
         .from('yacht_bookings')
-        .select('id, user_id, start_date, end_date, departure_time, arrival_time, owner_name, notes, company_id, yacht_booking_owners (owner_name, owner_contact), user_profiles (first_name, last_name)')
+        .select('id, user_id, start_date, end_date, departure_time, arrival_time, owner_name, notes, company_id, yacht_booking_owners (owner_name, owner_contact), user_profiles (first_name, last_name, role)')
         .eq('yacht_id', id)
         .order('start_date', { ascending: true });
 
       if (error) throw error;
 
       const trips = (data || []) as SourceTrip[];
-      const ownerTrips = trips.filter(t => t.notes === 'Owner trip');
+      const ownerTrips = trips.filter(t =>
+        t.notes === 'Owner trip' || ['owner', 'manager'].includes(t.user_profiles?.role || '')
+      );
 
       if (ownerTrips.length === 0) {
         setPreview([]);
