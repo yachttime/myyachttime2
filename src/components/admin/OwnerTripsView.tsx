@@ -23,6 +23,7 @@ interface OwnerTripsViewProps {
   allYachts: Yacht[];
   userProfile: UserProfile | null;
   effectiveRole?: string;
+  effectiveRole?: string;
   effectiveYachtId?: string | null;
   currentUserId?: string;
   selectedOwnerYachtId: string | null;
@@ -58,6 +59,7 @@ export default function OwnerTripsView({
       <PushCalendarSameDates
         allYachts={allYachts}
         effectiveYachtId={effectiveYachtId}
+        effectiveRole={effectiveRole}
         currentUserId={currentUserId}
         userName={
           userProfile?.first_name && userProfile?.last_name

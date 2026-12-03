@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 interface PushCalendarSameDatesProps {
   allYachts: Yacht[];
   effectiveYachtId?: string | null;
+  effectiveRole?: string;
   currentUserId?: string;
   userName: string;
   onPushed: () => void;
@@ -34,7 +35,7 @@ const addOneYear = (dateStr: string) => {
 };
 
 export default function PushCalendarSameDates({
-  allYachts, effectiveYachtId, currentUserId, userName, onPushed,
+  allYachts, effectiveYachtId, effectiveRole, currentUserId, userName, onPushed,
 }: PushCalendarSameDatesProps) {
   const [show, setShow] = useState(false);
   const [yachtId, setYachtId] = useState('');
@@ -226,7 +227,7 @@ export default function PushCalendarSameDates({
 
   const yachtOptions = allYachts.filter(y => {
     if (y.is_active === false) return false;
-    if (effectiveYachtId && y.id !== effectiveYachtId) return false;
+    if (effectiveRole === 'manager' && effectiveYachtId && y.id !== effectiveYachtId) return false;
     return true;
   });
 
