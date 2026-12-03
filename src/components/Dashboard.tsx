@@ -9370,14 +9370,38 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
     setEditBookingError('');
 
     try {
-      const startDateTime = new Date(`${editBookingForm.start_date}T${editBookingForm.departure_time}:00`);
-      const endDateTime = new Date(`${editBookingForm.end_date}T${editBookingForm.arrival_time}:00`);
+      // Form values are Phoenix-local (America/Phoenix, fixed UTC-7 year-round).
+      // Anchoring to -07:00 keeps the saved timestamp identical to what the edit form
+      // displayed, regardless of the browser's own timezone. A '24:00' hour (locale
+      // artifact for midnight) is normalized to '00' so the parse never yields an
+      // Invalid Date.
+      const normalizeTime = (t: string) => {
+        const [h, rest] = t.split(':');
+        return `${h === '24' ? '00' : h}:${rest}`;
+      };
+      const departureTime = normalizeTime(editBookingForm.departure_time);
+      const arrivalTime = normalizeTime(editBookingForm.arrival_time);
+      const startDateTime = new Date(`${editBookingForm.start_date}T${departureTime}:00-07:00`);
+      const endDateTime = new Date(`${editBookingForm.end_date}T${arrivalTime}:00-07:00`);
+
+      if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
+        setEditBookingError('Please enter a valid date and time for both departure and arrival.');
+        setEditBookingLoading(false);
+        return;
+      }
+      if (endDateTime.getTime() <= startDateTime.getTime()) {
+        setEditBookingError('Arrival date and time must be after the departure date and time.');
+        setEditBookingLoading(false);
+        return;
+      }
 
       const updatePayload: Record<string, unknown> = {
         owner_name: editBookingForm.owner_name,
         owner_contact: editBookingForm.owner_contact,
         start_date: startDateTime.toISOString(),
         end_date: endDateTime.toISOString(),
+        departure_time: departureTime,
+        arrival_time: arrivalTime,
         oil_change_notes: editBookingForm.oil_change_notes || null,
       };
       // user_id intentionally kept — owner_name overrides display when set
