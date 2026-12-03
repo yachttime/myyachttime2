@@ -21,11 +21,12 @@
 - USD currency formatting
 - Bulk operations pattern: progress indicator during run, summary toast at end
 - Off-season UX: open weeks show "Request This Week" button; status labels "Open for Requests" (cyan), "Request Pending" (amber), "Approved — Owner Name" (teal); confirmation banner after request
-- Dedicated "Off-Season Requests" approval panel: teal button in Admin → Owner Trips with red badge count; lists pending requests with Approve/Deny; recent decisions at bottom
+- "Off-Season Requests" approval panel: teal button in Admin → Owner Trips with red badge count; lists pending requests with Approve/Deny; recent decisions at bottom
 - Master Calendar legend: cyan = open, amber = pending, teal = approved; legend printable
 - Approved/locked weeks show responsible owner's name beside status label
 - Manager dashboard layout: yacht card left column; right column stacks compact "Off-Season Trips" card with Weather Forecast & Radar card directly beneath
 - Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure)
+- Pending-request cards on manager view now embed the owner picker and "Approve & Lock Week" action directly (no longer only in the admin panel); view refreshes on role change
 
 ## Decisions, constraints & rationale
 
@@ -49,5 +50,5 @@
 - End-exclusive week fix awaits user re-test confirmation
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links generated from invoices, not directly from work orders
-- Owner-selection approval flow awaits user testing (prior request was denied; new request needed to test)
+- Manager-side owner picker + Approve & Lock Week on pending cards awaits user testing (May 19 ELATION request still pending as test case); earlier fix verified owner data present — missing picker was a flow issue, not missing data
 - Manager dashboard off-season card placement awaits user confirmation

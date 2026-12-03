@@ -21,6 +21,14 @@ interface OffseasonWeek {
   anyRequestCount: number;
 }
 
+interface OwnerOption {
+  user_id: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+  yacht_id: string;
+}
+
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 const fmtDate = (iso: string) =>
@@ -36,10 +44,15 @@ const fmtTimestamp = (iso: string) =>
 
 const fmtTime = (t: string | null) => (t ? t.slice(0, 5) : '');
 
+const ownerName = (owner: OwnerOption) =>
+  [owner.first_name, owner.last_name].filter(Boolean).join(' ').trim() || owner.email || 'Boat owner';
+
 export default function OffseasonOwnerView({ yacht, currentUserId, userName, effectiveRole }: OffseasonOwnerViewProps) {
   const [weeks, setWeeks] = useState<OffseasonWeek[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [ownerOptions, setOwnerOptions] = useState<OwnerOption[]>([]);
+  const [selectedOwnerId, setSelectedOwnerId] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -93,8 +106,27 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
       }
 
       setWeeks(all);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load off-season weeks');
+
+      if (effectiveRole === 'manager' && all.some(week => week.myRequest?.status === 'pending')) {
+        const { data: owners, error: ownersError } = await supabase.rpc('list_offseason_owner_options', {
+          p_yacht_id: yachtId,
+        });
+        if (ownersError) {
+          console.error('off-season owner options load failed', ownersError);
+          setOwnerOptions([]);
+          setError('Could not load boat owner options. Please try again.');
+        } else {
+          const options = (owners || []) as OwnerOption[];
+          setOwnerOptions(options);
+          setSelectedOwnerId(previous => options.some(owner => owner.user_id === previous) ? previous : '');
+        }
+      } else {
+        setOwnerOptions([]);
+        setSelectedOwnerId('');
+      }
+    } catch (err) {
+      console.error('off-season weeks load failed', err);
+      setError('Could not load off-season weeks. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -106,7 +138,7 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
     } else {
       setWeeks([]);
     }
-  }, [yacht?.id]);
+  }, [yacht?.id, effectiveRole]);
 
   const requestWeek = async (week: OffseasonWeek) => {
     if (!yacht || !currentUserId || busyId) return;
@@ -130,14 +162,43 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
         userName
       );
 
-      setMessage(`Request submitted for the week of ${fmtDate(week.startDate)} — status is pending until a manager approves it.`);
+      setMessage(`Request submitted for the week of ${fmtDate(week.startDate)} — choose a boat owner below to lock it.`);
       await loadWeeks(yacht.id);
-    } catch (err: any) {
-      if (err.code === '42501' || (err.message || '').includes('row-level security')) {
-        setError('You can only request weeks for your own yacht.');
-      } else {
-        setError(err.message || 'Failed to submit request');
-      }
+    } catch (cause) {
+      console.error('off-season request failed', cause);
+      setError('Could not submit the request. Please try again.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const approveRequest = async (week: OffseasonWeek) => {
+    if (!yacht || !currentUserId || !week.myRequest || !selectedOwnerId || busyId) return;
+    setBusyId(week.bookingId);
+    setError('');
+    try {
+      const { error: approvalError } = await supabase.rpc('approve_offseason_request', {
+        p_request_id: week.myRequest.id,
+        p_owner_user_id: selectedOwnerId,
+      });
+      if (approvalError) throw approvalError;
+
+      const assignedOwner = ownerOptions.find(owner => owner.user_id === selectedOwnerId);
+      const assignedName = assignedOwner ? ownerName(assignedOwner) : 'the selected boat owner';
+      await logYachtActivity(
+        yacht.id,
+        yacht.name,
+        `Off-season request approved for ${assignedName} — week of ${fmtDate(week.startDate)}`,
+        currentUserId,
+        userName
+      );
+
+      setSelectedOwnerId('');
+      setMessage(`Request approved — the week is now locked for ${assignedName}.`);
+      await loadWeeks(yacht.id);
+    } catch (cause) {
+      console.error('off-season request approval failed', cause);
+      setError('Could not approve the request. Please try again.');
     } finally {
       setBusyId(null);
     }
@@ -233,6 +294,39 @@ export default function OffseasonOwnerView({ yacht, currentUserId, userName, eff
                   <div className="mt-3 pt-3 border-t border-slate-700 flex items-center gap-2 text-sm text-slate-400">
                     <Clock className="w-3.5 h-3.5" />
                     Requested {fmtTimestamp(w.myRequest.requested_at)}
+                  </div>
+                )}
+
+                {effectiveRole === 'manager' && w.myRequest?.status === 'pending' && (
+                  <div className="mt-4 pt-4 border-t border-slate-700">
+                    <label className="block text-sm font-medium text-slate-300 mb-2">
+                      Choose the boat owner for this week
+                    </label>
+                    {ownerOptions.length > 0 ? (
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <select
+                          value={selectedOwnerId}
+                          onChange={event => setSelectedOwnerId(event.target.value)}
+                          className="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-400"
+                        >
+                          <option value="">Select a boat owner</option>
+                          {ownerOptions.map(owner => (
+                            <option key={owner.user_id} value={owner.user_id}>
+                              {ownerName(owner)}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          onClick={() => approveRequest(w)}
+                          disabled={busyId === w.bookingId || !selectedOwnerId}
+                          className="flex items-center justify-center gap-1 bg-teal-600 hover:bg-teal-500 text-white text-sm px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Check className="w-4 h-4" /> Approve & Lock Week
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-amber-300">No active boat owners are assigned to this yacht.</p>
+                    )}
                   </div>
                 )}
               </div>
