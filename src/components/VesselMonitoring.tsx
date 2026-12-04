@@ -5,7 +5,7 @@ import { isStaffRole, UserRole } from '../lib/supabase';
 import { formatAlertMessage, formatWeatherNumber } from '../utils/vesselFormatting';
 import { alarmLabel, getBatteryDisplay } from '../utils/batteryDisplay';
 import { getInverterDisplay, inverterAlarmLabel, withInverterType } from '../utils/inverterDisplay';
-import { ALTERNATOR_NAMES, getAlternatorDisplay, getPumpState } from '../utils/toughReadings';
+import { ALTERNATOR_NAMES, ENV_DISPLAY_NAMES, ENV_SENSOR_NAMES, getAlternatorDisplay, getEnvDisplay, getPumpState } from '../utils/toughReadings';
 import { ThermostatControls } from './ThermostatControls';
 import { CameraWall } from './CameraWall';
 import {
@@ -1694,6 +1694,61 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Environment — ENV sensor on the Tough's PaHub (firmware v3.8+) */}
+        {toughDevice && (() => {
+          const envSensors = yachtSensors.filter(s =>
+            s.device_id === toughDevice.id && (ENV_SENSOR_NAMES as readonly string[]).includes(s.sensor_name));
+          if (envSensors.length === 0) return null;
+          const envIcons: Record<string, any> = { Temperature: Thermometer, Humidity: Droplets, 'Barometric Pressure': Gauge };
+          const rows = ENV_SENSOR_NAMES
+            .map(name => {
+              const sensor = envSensors.find(s => s.sensor_name === name);
+              return { name, sensor, display: getEnvDisplay(sensor) };
+            })
+            // Pressure only comes from an ENV II/IV; hide it until it has a real reading.
+            .filter(r => r.name !== 'Barometric Pressure' || r.display.hasValue);
+          const reportingCount = rows.filter(r => r.display.status !== 'offline').length;
+          return (
+            <div className="bg-slate-800/30 rounded-xl border border-slate-700 overflow-hidden mb-6">
+              <div className="bg-slate-800/80 px-4 py-3 border-b border-slate-700">
+                <h3 className="font-bold flex items-center gap-2">
+                  <Thermometer className="w-5 h-5 text-orange-400" />
+                  Basement Temperatures
+                  <span className="text-xs font-normal text-slate-400 ml-2">
+                    via ORION Tough ENV sensor{reportingCount > 0 ? ` — ${reportingCount}/${rows.length} reporting` : ''}
+                  </span>
+                </h3>
+              </div>
+              <div className="divide-y divide-slate-700">
+                {rows.map(({ name, sensor, display }) => {
+                  const Icon = envIcons[name] || Gauge;
+                  return (
+                    <div key={name} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`p-2 rounded-lg ${STATUS_COLORS[display.status]}`}>
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium text-sm">{ENV_DISPLAY_NAMES[name] ?? name}</p>
+                          <p className="font-mono font-bold text-base text-white">{display.stale ? '--' : display.primary}</p>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUS_COLORS[display.status]}`}>
+                          {!sensor ? 'Not reporting' : display.stale ? 'No recent data' : display.hasValue ? 'Reporting' : 'Bad reading'}
+                        </span>
+                        {sensor?.last_reading_at && !display.stale && (
+                          <p className="text-xs text-slate-500 mt-0.5">{new Date(sensor.last_reading_at).toLocaleTimeString()}</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
