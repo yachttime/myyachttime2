@@ -3,7 +3,7 @@ import { CameraWall } from '../CameraWall';
 import { supabase } from '../../lib/supabase';
 import { formatAlertMessage } from '../../utils/vesselFormatting';
 import { getBatteryDisplay } from '../../utils/batteryDisplay';
-import { ENV_SENSOR_NAMES, getEnvDisplay, getPumpState } from '../../utils/toughReadings';
+import { ENV_DISPLAY_NAMES, ENV_SENSOR_NAMES, getEnvDisplay, getPumpState } from '../../utils/toughReadings';
 import { getInverterDisplay, withInverterType } from '../../utils/inverterDisplay';
 
 interface DeviceRow {
@@ -110,7 +110,7 @@ function readingRows(sensor: SensorRow): ReadingRow[] {
   if ((ENV_SENSOR_NAMES as readonly string[]).includes(sensor.sensor_name)) {
     const env = getEnvDisplay(sensor);
     if (sensor.sensor_name === 'Barometric Pressure' && !env.hasValue) return [];
-    return [{ sensorName: sensor.sensor_name, primary: env.stale ? '--' : env.primary, status: env.status, updatedAt: sensor.last_reading_at }];
+    return [{ sensorName: ENV_DISPLAY_NAMES[sensor.sensor_name] ?? sensor.sensor_name, primary: env.stale ? '--' : env.primary, status: env.status, updatedAt: sensor.last_reading_at }];
   }
 
   if (value && 'temp_f' in value && 'humidity_pct' in value) {

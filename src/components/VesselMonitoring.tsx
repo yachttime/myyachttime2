@@ -5,7 +5,7 @@ import { isStaffRole, UserRole } from '../lib/supabase';
 import { formatAlertMessage, formatWeatherNumber } from '../utils/vesselFormatting';
 import { alarmLabel, getBatteryDisplay } from '../utils/batteryDisplay';
 import { getInverterDisplay, inverterAlarmLabel, withInverterType } from '../utils/inverterDisplay';
-import { ALTERNATOR_NAMES, ENV_SENSOR_NAMES, getAlternatorDisplay, getEnvDisplay, getPumpState } from '../utils/toughReadings';
+import { ALTERNATOR_NAMES, ENV_DISPLAY_NAMES, ENV_SENSOR_NAMES, getAlternatorDisplay, getEnvDisplay, getPumpState } from '../utils/toughReadings';
 import { ThermostatControls } from './ThermostatControls';
 import { CameraWall } from './CameraWall';
 import {
@@ -1718,7 +1718,7 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
               <div className="bg-slate-800/80 px-4 py-3 border-b border-slate-700">
                 <h3 className="font-bold flex items-center gap-2">
                   <Thermometer className="w-5 h-5 text-orange-400" />
-                  Environment
+                  Basement Temperatures
                   <span className="text-xs font-normal text-slate-400 ml-2">
                     via ORION Tough ENV sensor{reportingCount > 0 ? ` — ${reportingCount}/${rows.length} reporting` : ''}
                   </span>
@@ -1734,7 +1734,7 @@ export function VesselMonitoring({ effectiveRole, userProfile, viewedYachtId }: 
                           <Icon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-medium text-sm">{name}</p>
+                          <p className="font-medium text-sm">{ENV_DISPLAY_NAMES[name] ?? name}</p>
                           <p className="font-mono font-bold text-base text-white">{display.stale ? '--' : display.primary}</p>
                         </div>
                       </div>

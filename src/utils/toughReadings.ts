@@ -97,6 +97,13 @@ export function getPumpState(sensor: {
 // Humidity {"percent":..}, Barometric Pressure {"hpa":..}.
 export const ENV_SENSOR_NAMES = ['Temperature', 'Humidity', 'Barometric Pressure'] as const;
 
+// The sensor sits in Orion's basement; the database keeps the firmware's plain names.
+export const ENV_DISPLAY_NAMES: Record<string, string> = {
+  Temperature: 'Basement Temperature',
+  Humidity: 'Basement Humidity',
+  'Barometric Pressure': 'Barometric Pressure',
+};
+
 export interface EnvDisplay {
   primary: string;
   hasValue: boolean;
