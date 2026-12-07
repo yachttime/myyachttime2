@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Ligature as FileSignature, CheckCircle, AlertCircle, Printer } from 'lucide-react';
 import { VesselManagementAgreement, UserProfile, supabase, canManageYacht, isOwnerRole } from '../lib/supabase';
+import { formatDateOnly } from '../lib/vesselAgreementTerms';
 import { PrintableVesselAgreement } from './PrintableVesselAgreement';
 import { useConfirm } from '../hooks/useConfirm';
 
@@ -126,7 +127,7 @@ export function VesselAgreementViewer({ agreement, userProfile, userId, onClose,
             </div>
             <h3 className="text-lg font-bold text-white mb-1">{agreement.season_name}</h3>
             <p className="text-slate-400 text-sm">
-              {new Date(agreement.start_date).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })} - {new Date(agreement.end_date).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
+              {formatDateOnly(agreement.start_date)} - {formatDateOnly(agreement.end_date)}
             </p>
           </div>
 
@@ -134,10 +135,12 @@ export function VesselAgreementViewer({ agreement, userProfile, userId, onClose,
             <div className="bg-slate-900/50 rounded-lg p-4">
               <h4 className="text-sm font-semibold text-slate-300 mb-3">Manager Information</h4>
               <div className="space-y-2 text-sm">
-                <p><span className="text-slate-500">Name:</span> <span className="text-white">{agreement.manager_name}</span></p>
+                {agreement.owner_entity_name && <p><span className="text-slate-500">Owner Entity:</span> <span className="text-white">{agreement.owner_entity_name}{agreement.owner_entity_type ? `, ${agreement.owner_entity_type}` : ''}</span></p>}
+                <p><span className="text-slate-500">Name:</span> <span className="text-white">{agreement.manager_name}{agreement.signer_title ? `, ${agreement.signer_title}` : ''}</span></p>
                 <p><span className="text-slate-500">Email:</span> <span className="text-white">{agreement.manager_email}</span></p>
                 {agreement.manager_phone && <p><span className="text-slate-500">Phone:</span> <span className="text-white">{agreement.manager_phone}</span></p>}
                 {agreement.manager_address && <p><span className="text-slate-500">Address:</span> <span className="text-white">{agreement.manager_address}</span></p>}
+                {agreement.notice_address && <p><span className="text-slate-500">Notice Address:</span> <span className="text-white">{agreement.notice_address}</span></p>}
               </div>
             </div>
 

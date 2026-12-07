@@ -1,6 +1,8 @@
 import { Download, Eye, X } from 'lucide-react';
 import { VesselManagementAgreement } from '../lib/supabase';
 import { generateVesselAgreementPDF } from '../utils/pdfGenerator';
+import { formatDateOnly, ownerPartyName, usesTermsV2027 } from '../lib/vesselAgreementTerms';
+import { AgreementTermsV2027 } from './AgreementTermsV2027';
 
 interface PrintableVesselAgreementProps {
   agreement: VesselManagementAgreement;
@@ -277,10 +279,10 @@ export function PrintableVesselAgreement({ agreement, onClose }: PrintableVessel
 
         <div className="mb-6 text-sm">
           <p className="mb-2">
-            <strong>Effective Date:</strong> {new Date(agreement.start_date).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
+            <strong>Effective Date:</strong> {formatDateOnly(agreement.start_date)}
           </p>
           <p className="mb-2">
-            <strong>Term:</strong> {new Date(agreement.start_date).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })} through {new Date(agreement.end_date).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
+            <strong>Term:</strong> {formatDateOnly(agreement.start_date)} through {formatDateOnly(agreement.end_date)}
           </p>
           {agreement.approved_at && (
             <p className="mb-2">
@@ -294,7 +296,8 @@ export function PrintableVesselAgreement({ agreement, onClose }: PrintableVessel
 
           <div className="mb-4">
             <h3 className="font-bold mb-2">VESSEL OWNER/MANAGER:</h3>
-            <p>{agreement.manager_name}</p>
+            {agreement.owner_entity_name && <p className="font-semibold">{ownerPartyName(agreement)}</p>}
+            <p>{agreement.manager_name}{agreement.signer_title ? `, ${agreement.signer_title}` : ''}</p>
             {agreement.manager_address && <p>{agreement.manager_address}</p>}
             <p>Email: {agreement.manager_email}</p>
             {agreement.manager_phone && <p>Phone: {agreement.manager_phone}</p>}
@@ -350,6 +353,7 @@ export function PrintableVesselAgreement({ agreement, onClose }: PrintableVessel
           <h2 className="text-lg font-bold mb-3">Agreement Terms & Conditions</h2>
 
           <div className="text-xs space-y-1.5 leading-relaxed">
+            {usesTermsV2027(agreement) ? <AgreementTermsV2027 agreement={agreement} /> : (<>
             <p className="font-semibold">This Inspection Agreement ("Agreement")</p>
             <p>is made between AZ Marine, an authorized vendor of Antelope Point Holdings LLC, as operator and liaison (hereinafter "Liaison") of Antelpe Point Holdings Marina at Lake Powell (the "Marina") and <strong>{agreement.vessel_name || '___________________________'}</strong> as the President or other designated representative of the corporation, limited liability company, limited partnership or other legal entity ("Boatco"), which owns vessels at and on the Marina. (Collectively, Liaison and Boatco are the "Parties" to this Agreement) entered on <strong>{agreement.contract_date ? new Date(agreement.contract_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '_________________'}</strong>.</p>
 
@@ -480,6 +484,7 @@ export function PrintableVesselAgreement({ agreement, onClose }: PrintableVessel
               <p>D - Life Safety Exception. Nothing in this Section prevents anyone from calling 911, the National Park Service, or the U.S. Coast Guard when there is a risk to human life or safety, and no fee under this Section applies to that call. Any work on the vessel beyond the immediate life-safety response remains subject to this Section.</p>
               <p>E - Unauthorized Responders. Boatco acknowledges that third parties have performed salvage and emergency response work at Lake Powell at no charge in order to be paid through social media channels, and that such work has not been approved by the National Park Service. Boatco and its vessel users shall not use any such responder. If an unauthorized responder performs work on the vessel, Boatco shall pay the Liaison a fee equal to the greater of $10,000.00 or the value of the work performed, calculated at the Liaison's rates in Section 3, in place of the fee in Part C, payable under the payment terms in Section 3.</p>
             </div>
+            </>)}
           </div>
         </div>
 

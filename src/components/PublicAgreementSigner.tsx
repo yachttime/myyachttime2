@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { CheckCircle, AlertCircle, Clock, Anchor } from 'lucide-react';
 import { supabase as anonClient } from '../lib/supabase';
+import { ownerPartyName, usesTermsV2027 } from '../lib/vesselAgreementTerms';
+import { AgreementTermsV2027 } from './AgreementTermsV2027';
 
 interface Agreement {
   id: string;
@@ -12,6 +14,10 @@ interface Agreement {
   manager_email: string;
   manager_phone?: string;
   manager_address?: string;
+  owner_entity_name?: string | null;
+  owner_entity_type?: string | null;
+  signer_title?: string | null;
+  notice_address?: string | null;
   manager_billing_approval_name?: string;
   manager_billing_approval_email?: string;
   annual_fee?: number;
@@ -232,7 +238,8 @@ export function PublicAgreementSigner({ token }: Props) {
           <h2 className="text-xl font-bold mb-4 border-b-2 border-black pb-2">PARTIES TO THIS AGREEMENT</h2>
           <div className="mb-4">
             <h3 className="font-bold mb-1">VESSEL OWNER/MANAGER:</h3>
-            <p>{ag.manager_name}</p>
+            {ag.owner_entity_name && <p className="font-semibold">{ownerPartyName(ag)}</p>}
+            <p>{ag.manager_name}{ag.signer_title ? `, ${ag.signer_title}` : ''}</p>
             {ag.manager_address && <p>{ag.manager_address}</p>}
             <p>Email: {ag.manager_email}</p>
             {ag.manager_phone && <p>Phone: {ag.manager_phone}</p>}
@@ -291,6 +298,7 @@ export function PublicAgreementSigner({ token }: Props) {
         <div className="mb-8">
           <h2 className="text-lg font-bold mb-3">Agreement Terms &amp; Conditions</h2>
           <div className="text-xs space-y-2 leading-relaxed text-gray-800">
+            {usesTermsV2027(ag) ? <AgreementTermsV2027 agreement={ag} /> : (<>
             <p className="font-semibold">This Inspection Agreement ("Agreement")</p>
             <p>is made between AZ Marine, an authorized vendor of Antelope Point Holdings LLC, as operator and liaison (hereinafter "Liaison") of Antelope Point Holdings Marina at Lake Powell (the "Marina") and <strong className="underline">{ag.vessel_name || '___________________________'}</strong> as the President or other designated representative of the corporation, limited liability company, limited partnership or other legal entity ("Boatco"), which owns vessels at and on the Marina. (Collectively, Liaison and Boatco are the "Parties" to this Agreement) entered on <strong className="underline">{ag.contract_date ? fmt(ag.contract_date) : '_________________'}</strong>.</p>
 
@@ -416,6 +424,7 @@ export function PublicAgreementSigner({ token }: Props) {
               <p>D - Life Safety Exception. Nothing in this Section prevents anyone from calling 911, the National Park Service, or the U.S. Coast Guard when there is a risk to human life or safety, and no fee under this Section applies to that call. Any work on the vessel beyond the immediate life-safety response remains subject to this Section.</p>
               <p>E - Unauthorized Responders. Boatco acknowledges that third parties have performed salvage and emergency response work at Lake Powell at no charge in order to be paid through social media channels, and that such work has not been approved by the National Park Service. Boatco and its vessel users shall not use any such responder. If an unauthorized responder performs work on the vessel, Boatco shall pay the Liaison a fee equal to the greater of $10,000.00 or the value of the work performed, calculated at the Liaison's rates in Section 3, in place of the fee in Part C, payable under the payment terms in Section 3.</p>
             </div>
+            </>)}
           </div>
         </div>
 
