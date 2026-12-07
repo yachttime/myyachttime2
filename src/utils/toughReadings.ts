@@ -91,3 +91,58 @@ export function getPumpState(sensor: {
   const active = parseActiveReading(sensor.current_value);
   return active === null ? 'unknown' : active ? 'on' : 'off';
 }
+
+// ENV sensor (M5Stack ENV II / III / IV) on the Tough's PaHub, firmware v3.8+.
+// Each reading is its own sensor row: Temperature {"temp_f":..},
+// Humidity {"percent":..}, Barometric Pressure {"hpa":..}.
+export const ENV_SENSOR_NAMES = ['Temperature', 'Humidity', 'Barometric Pressure'] as const;
+
+// The sensor sits in Orion's basement; the database keeps the firmware's plain names.
+export const ENV_DISPLAY_NAMES: Record<string, string> = {
+  Temperature: 'Basement Temperature',
+  Humidity: 'Basement Humidity',
+  'Barometric Pressure': 'Barometric Pressure',
+};
+
+export interface EnvDisplay {
+  primary: string;
+  hasValue: boolean;
+  status: 'normal' | 'offline';
+  stale: boolean;
+}
+
+/** Number from {"<key>":n} (or plain text), or null when missing or out of a sane range. */
+export function parseEnvReading(
+  sensorName: string,
+  currentValue: string | null | undefined,
+): number | null {
+  const raw = currentValue?.trim();
+  if (!raw) return null;
+  const obj = parseObject(raw);
+  const key = sensorName === 'Temperature' ? 'temp_f' : sensorName === 'Humidity' ? 'percent' : 'hpa';
+  const value = obj ? obj[key] : raw;
+  const n = typeof value === 'number' ? value : Number(value);
+  if (value === null || value === undefined || value === '' || !Number.isFinite(n)) return null;
+  // Older firmware sent garbage (5 billion °F, 0 hPa) when the bus was jammed.
+  if (sensorName === 'Temperature' && (n < -40 || n > 185)) return null;
+  if (sensorName === 'Humidity' && (n < 0 || n > 100)) return null;
+  if (sensorName === 'Barometric Pressure' && (n < 500 || n > 1100)) return null;
+  return n;
+}
+
+export function getEnvDisplay(sensor: {
+  sensor_name: string;
+  current_value: string | null;
+  last_reading_at: string | null;
+} | undefined): EnvDisplay {
+  if (!sensor) return { primary: '--', hasValue: false, status: 'offline', stale: true };
+  const n = parseEnvReading(sensor.sensor_name, sensor.current_value);
+  const stale = isBatteryStale(sensor.last_reading_at);
+  let primary = '--';
+  if (n !== null) {
+    if (sensor.sensor_name === 'Temperature') primary = `${n.toFixed(1)} °F`;
+    else if (sensor.sensor_name === 'Humidity') primary = `${n.toFixed(0)}%`;
+    else primary = `${n.toFixed(1)} hPa`;
+  }
+  return { primary, hasValue: n !== null, status: stale || n === null ? 'offline' : 'normal', stale };
+}
