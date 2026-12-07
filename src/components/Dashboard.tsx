@@ -13987,20 +13987,18 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                             <div className="flex items-center justify-between mb-3">
                               <h4 className="text-sm font-semibold text-slate-300">Vessel Management Agreements</h4>
                               {(canAccessAllYachts(effectiveRole) || isManagerRole(effectiveRole)) && (
-                                hasAnyAgreement(yacht.id) ? (
-                                  getDraftAgreement(yacht.id) ? (
-                                    <button
-                                      onClick={() => {
-                                        setSelectedAgreement(getDraftAgreement(yacht.id));
-                                        setShowAgreementForm(true);
-                                      }}
-                                      className="text-xs px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded transition-colors flex items-center gap-1"
-                                    >
-                                      <FileSignature className="w-3 h-3" />
-                                      Edit Draft
-                                    </button>
-                                  ) : null
-                                ) : (
+                                getDraftAgreement(yacht.id) ? (
+                                  <button
+                                    onClick={() => {
+                                      setSelectedAgreement(getDraftAgreement(yacht.id));
+                                      setShowAgreementForm(true);
+                                    }}
+                                    className="text-xs px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded transition-colors flex items-center gap-1"
+                                  >
+                                    <FileSignature className="w-3 h-3" />
+                                    Edit Draft
+                                  </button>
+                                ) : (canAccessAllYachts(effectiveRole) || !hasSubmittedAgreement(yacht.id)) ? (
                                   <button
                                     onClick={() => {
                                       setSelectedAgreement(null);
@@ -14011,7 +14009,7 @@ export const Dashboard = ({ onNavigate }: DashboardProps) => {
                                     <FileSignature className="w-3 h-3" />
                                     New Agreement
                                   </button>
-                                )
+                                ) : null
                               )}
                             </div>
 
