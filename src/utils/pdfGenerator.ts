@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { VesselManagementAgreement, UserProfile, Yacht, TripInspection, OwnerHandoffInspection, YachtBooking, YachtInvoice, YachtEngine, YachtGenerator } from '../lib/supabase';
 import { formatDateNoShift } from './timezone';
+import { buildAgreementTermsV2027, formatDateOnly, ownerPartyName, usesTermsV2027 } from '../lib/vesselAgreementTerms';
 
 const PHX = 'America/Phoenix';
 const phxDate = (d: Date | string) => new Date(d).toLocaleDateString('en-US', { timeZone: PHX });
@@ -82,8 +83,8 @@ export function generateVesselAgreementPDF(agreement: VesselManagementAgreement)
   addText(agreement.season_name, 12, 'normal', 'center');
   addSpace(0.3);
 
-  addText(`Effective Date: ${phxDate(agreement.start_date)}`, 10, 'bold');
-  addText(`Term: ${phxDate(agreement.start_date)} through ${phxDate(agreement.end_date)}`, 10);
+  addText(`Effective Date: ${formatDateOnly(agreement.start_date)}`, 10, 'bold');
+  addText(`Term: ${formatDateOnly(agreement.start_date)} through ${formatDateOnly(agreement.end_date)}`, 10);
   if (agreement.approved_at) {
     addText(`Agreement Executed: ${phxDate(agreement.approved_at)}`, 10);
   }
@@ -94,7 +95,8 @@ export function generateVesselAgreementPDF(agreement: VesselManagementAgreement)
   addSpace(0.1);
 
   addText('VESSEL OWNER/MANAGER:', 11, 'bold');
-  addText(agreement.manager_name, 10);
+  if (agreement.owner_entity_name) addText(ownerPartyName(agreement), 10, 'bold');
+  addText(`${agreement.manager_name}${agreement.signer_title ? `, ${agreement.signer_title}` : ''}`, 10);
   if (agreement.manager_address) addText(agreement.manager_address, 10);
   addText(`Email: ${agreement.manager_email}`, 10);
   if (agreement.manager_phone) addText(`Phone: ${agreement.manager_phone}`, 10);
@@ -153,6 +155,26 @@ export function generateVesselAgreementPDF(agreement: VesselManagementAgreement)
   addText('Agreement Terms & Conditions', 12, 'bold');
   addSpace(0.1);
 
+  if (usesTermsV2027(agreement)) {
+    const termsDoc = buildAgreementTermsV2027(agreement);
+    addText(termsDoc.title, 9, 'bold');
+    addText(termsDoc.intro, 9);
+    addSpace(0.15);
+    addText('Recitals', 10, 'bold');
+    addSpace(0.08);
+    termsDoc.recitals.forEach((r) => {
+      addText(`${r.label} ${r.text}`, 8);
+      addSpace(0.08);
+    });
+    addText(termsDoc.recitalsClosing, 8);
+    addSpace(0.15);
+    addText('Terms and Conditions', 10, 'bold');
+    addSpace(0.08);
+    termsDoc.terms.forEach((t) => {
+      addText(t.subs ? `${t.text} ${t.subs.join(' ')}` : t.text, 8);
+      addSpace(0.08);
+    });
+  } else {
   addText('This Inspection Agreement ("Agreement")', 9, 'bold');
   addText(`is made between AZ Marine, an authorized vendor of Antelope Point Holdings LLC, as operator and liaison (hereinafter "Liaison") of Antelope Point Holdings Marina at Lake Powell (the "Marina") and ${agreement.vessel_name || '___________________________'} as the President or other designated representative of the corporation, limited liability company, limited partnership or other legal entity ("Boatco"), which owns vessels at and on the Marina. (Collectively, Liaison and Boatco are the "Parties" to this Agreement) entered on ${agreement.contract_date ? new Date(agreement.contract_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '_________________'}.`, 9);
   addSpace(0.15);
@@ -253,6 +275,7 @@ export function generateVesselAgreementPDF(agreement: VesselManagementAgreement)
     addText(term, 8);
     addSpace(0.08);
   });
+  }
 
   doc.addPage();
   yPos = margin;

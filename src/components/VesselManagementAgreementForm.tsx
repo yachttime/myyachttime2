@@ -2,6 +2,25 @@ import { useState, useEffect } from 'react';
 import { X, Save, Send, FileText, AlertCircle, CheckCircle, ChevronRight, ChevronLeft, Printer } from 'lucide-react';
 import { supabase, VesselManagementAgreement, Yacht, UserProfile, logYachtActivity } from '../lib/supabase';
 import { PrintableVesselAgreement } from './PrintableVesselAgreement';
+import { AgreementTermsV2027 } from './AgreementTermsV2027';
+import { usesTermsV2027 } from '../lib/vesselAgreementTerms';
+
+const isCompanyEmail = (email?: string | null) => /@azmarine\.net\s*$/i.test(email || '');
+
+const applyManager = <T extends { manager_name: string; manager_email: string; manager_phone: string; manager_address: string; notice_address: string }>(prev: T, m: Partial<UserProfile>): T => {
+  const address = profileAddress(m);
+  return {
+    ...prev,
+    manager_name: `${m.first_name || ''} ${m.last_name || ''}`.trim(),
+    manager_email: m.email || '',
+    manager_phone: m.phone || '',
+    manager_address: address,
+    notice_address: prev.notice_address || address,
+  };
+};
+
+const profileAddress = (p: Partial<UserProfile>) =>
+  [p.street, p.city, [p.state, p.zip_code].filter(Boolean).join(' ')].filter((x) => x && String(x).trim()).join(', ');
 
 interface VesselManagementAgreementFormProps {
   yacht: Yacht;
@@ -30,17 +49,27 @@ export const VesselManagementAgreementForm = ({
   const [savedAgreementId, setSavedAgreementId] = useState<string | undefined>(existingAgreement?.id);
 
   const currentYear = new Date().getFullYear();
+  // From October on, new agreements default to next season.
+  const defaultSeasonYear = new Date().getMonth() >= 9 ? currentYear + 1 : currentYear;
+  // Only prefill manager details from the logged-in user when that user is the vessel's
+  // manager. Staff (master/admin) creating an agreement must not end up as the owner party.
+  const prefillFromSelf = userProfile.role === 'manager' && !isCompanyEmail(userProfile.email);
+  const [yachtManagers, setYachtManagers] = useState<Partial<UserProfile>[]>([]);
 
   const [formData, setFormData] = useState({
-    season_year: existingAgreement?.season_year || currentYear,
-    season_name: existingAgreement?.season_name || `Annual ${currentYear}`,
+    season_year: existingAgreement?.season_year || defaultSeasonYear,
+    season_name: existingAgreement?.season_name || `Annual ${defaultSeasonYear}`,
     start_date: existingAgreement?.start_date || '',
     end_date: existingAgreement?.end_date || '',
 
-    manager_name: existingAgreement?.manager_name || `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim(),
-    manager_email: existingAgreement?.manager_email || userProfile.email || '',
-    manager_phone: existingAgreement?.manager_phone || userProfile.phone || '',
-    manager_address: existingAgreement?.manager_address || `${userProfile.street || ''}, ${userProfile.city || ''}, ${userProfile.state || ''} ${userProfile.zip_code || ''}`.trim(),
+    manager_name: existingAgreement?.manager_name || (prefillFromSelf ? `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim() : ''),
+    manager_email: existingAgreement?.manager_email || (prefillFromSelf ? userProfile.email || '' : ''),
+    manager_phone: existingAgreement?.manager_phone || (prefillFromSelf ? userProfile.phone || '' : ''),
+    manager_address: existingAgreement?.manager_address || (prefillFromSelf ? profileAddress(userProfile) : ''),
+    owner_entity_name: existingAgreement?.owner_entity_name || '',
+    owner_entity_type: existingAgreement?.owner_entity_type || '',
+    signer_title: existingAgreement?.signer_title || '',
+    notice_address: existingAgreement?.notice_address || '',
 
     vessel_name: existingAgreement?.vessel_name || yacht.name,
     vessel_year: existingAgreement?.vessel_year || yacht.year || 0,
@@ -71,6 +100,31 @@ export const VesselManagementAgreementForm = ({
     consent_payment_terms: existingAgreement?.consent_payment_terms || false,
     owner_signature_name: existingAgreement?.owner_signature_name || '',
   });
+
+  // Load the vessel's managers so staff can pick the right person for the owner block.
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('user_profiles')
+      .select('first_name, last_name, email, phone, street, city, state, zip_code')
+      .eq('yacht_id', yacht.id)
+      .eq('role', 'manager')
+      .order('first_name')
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const managers = data.filter((m) => m.email && !isCompanyEmail(m.email));
+        setYachtManagers(managers);
+        // Replace empty or AZ Marine details with the vessel's first manager.
+        if (managers.length > 0) {
+          setFormData((prev) =>
+            prev.manager_email && !isCompanyEmail(prev.manager_email)
+              ? prev
+              : applyManager(prev, managers[0])
+          );
+        }
+      });
+    return () => { cancelled = true; };
+  }, [yacht.id]);
 
   useEffect(() => {
     const autoSave = setTimeout(() => {
@@ -151,6 +205,15 @@ export const VesselManagementAgreementForm = ({
       if (!formData.manager_name?.trim() || !formData.manager_email?.trim() ||
           !formData.manager_phone?.trim() || !formData.manager_address?.trim()) {
         throw new Error('All manager information fields are required');
+      }
+
+      if (isCompanyEmail(formData.manager_email)) {
+        throw new Error('The Owner/Manager email is an AZ Marine address. Enter the vessel manager\'s own details.');
+      }
+
+      if (usesTermsV2027(formData) &&
+          (!formData.owner_entity_name?.trim() || !formData.notice_address?.trim())) {
+        throw new Error('Owner entity legal name and notice address are required');
       }
 
       if (!formData.vessel_name?.trim() || !formData.vessel_year ||
@@ -412,6 +475,28 @@ export const VesselManagementAgreementForm = ({
       <div className="bg-slate-800/50 rounded-lg p-4 mb-4">
         <h4 className="text-sm font-semibold text-slate-300 mb-3">Manager Information</h4>
         <div className="space-y-3">
+          {yachtManagers.length > 1 && (
+            <div>
+              <label className="block text-sm font-medium text-slate-300 mb-2">Fill from vessel manager</label>
+              <select
+                value={yachtManagers.findIndex((m) => m.email === formData.manager_email)}
+                onChange={(e) => {
+                  const m = yachtManagers[Number(e.target.value)];
+                  if (m) setFormData((prev) => applyManager(prev, m));
+                }}
+                className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                disabled={loading}
+              >
+                <option value={-1}>Choose a manager...</option>
+                {yachtManagers.map((m, i) => (
+                  <option key={m.email} value={i}>{`${m.first_name || ''} ${m.last_name || ''}`.trim()} ({m.email})</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {isCompanyEmail(formData.manager_email) && (
+            <p className="text-sm text-amber-400">This is an AZ Marine email. The owner block must show the vessel's manager, not AZ Marine.</p>
+          )}
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-2">Full Name *</label>
             <input
@@ -454,6 +539,57 @@ export const VesselManagementAgreementForm = ({
               className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-blue-500 resize-none"
               disabled={loading}
               required
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-slate-800/50 rounded-lg p-4 mb-4">
+        <h4 className="text-sm font-semibold text-slate-300 mb-1">Owner Entity (Boatco)</h4>
+        <p className="text-xs text-slate-400 mb-3">The company or LLC that owns the vessel. This is the party to the contract.</p>
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Legal Name *</label>
+            <input
+              type="text"
+              value={formData.owner_entity_name}
+              onChange={(e) => setFormData({ ...formData, owner_entity_name: e.target.value })}
+              placeholder="e.g., ATHENA Holdings LLC"
+              className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-blue-500"
+              disabled={loading}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Entity Type and State</label>
+            <input
+              type="text"
+              value={formData.owner_entity_type}
+              onChange={(e) => setFormData({ ...formData, owner_entity_type: e.target.value })}
+              placeholder="e.g., an Arizona limited liability company"
+              className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-blue-500"
+              disabled={loading}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Signer's Title</label>
+            <input
+              type="text"
+              value={formData.signer_title}
+              onChange={(e) => setFormData({ ...formData, signer_title: e.target.value })}
+              placeholder="e.g., Manager, President"
+              className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-blue-500"
+              disabled={loading}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-2">Notice Address *</label>
+            <textarea
+              value={formData.notice_address}
+              onChange={(e) => setFormData({ ...formData, notice_address: e.target.value })}
+              rows={2}
+              placeholder="Where legal notices to the owner entity should be mailed"
+              className="w-full px-4 py-2 bg-slate-800 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-blue-500 resize-none"
+              disabled={loading}
             />
           </div>
         </div>
@@ -535,9 +671,10 @@ export const VesselManagementAgreementForm = ({
 
   const renderStep3 = () => (
     <div className="space-y-4">
-      <h3 className="text-xl font-bold text-white mb-4">Vessel Managment Agreement 2026</h3>
+      <h3 className="text-xl font-bold text-white mb-4">Vessel Management Agreement {formData.season_year}</h3>
 
       <div className="bg-slate-800/50 rounded-lg p-6 max-h-96 overflow-y-auto text-xs text-slate-300 space-y-2 leading-relaxed">
+        {usesTermsV2027(formData) ? <AgreementTermsV2027 agreement={formData} headingClassName="text-white font-bold mt-4 text-sm" /> : (<>
         <p className="font-semibold text-white text-sm">This Inspection Agreement ("Agreement")</p>
         <p>is made between AZ Marine, an authorized vendor of Antelope Point Holdings LLC, as operator and liaison (hereinafter "Liaison") of Antelpe Point Holdings Marina at Lake Powell (the "Marina") and <span className="font-semibold text-blue-400">{formData.vessel_name || '___________________________'}</span> as the President or other designated representative of the corporation, limited liability company, limited partnership or other legal entity ("Boatco"), which owns vessels at and on the Marina. (Collectively, Liaison and Boatco are the "Parties" to this Agreement) entered on <span className="font-semibold text-blue-400">{formData.contract_date ? new Date(formData.contract_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '_________________'}</span>.</p>
 
@@ -667,6 +804,7 @@ export const VesselManagementAgreementForm = ({
           <li>D - Life Safety Exception. Nothing in this Section prevents anyone from calling 911, the National Park Service, or the U.S. Coast Guard when there is a risk to human life or safety, and no fee under this Section applies to that call. Any work on the vessel beyond the immediate life-safety response remains subject to this Section.</li>
           <li>E - Unauthorized Responders. Boatco acknowledges that third parties have performed salvage and emergency response work at Lake Powell at no charge in order to be paid through social media channels, and that such work has not been approved by the National Park Service. Boatco and its vessel users shall not use any such responder. If an unauthorized responder performs work on the vessel, Boatco shall pay the Liaison a fee equal to the greater of $10,000.00 or the value of the work performed, calculated at the Liaison's rates in Section 3, in place of the fee in Part C, payable under the payment terms in Section 3.</li>
         </ul>
+        </>)}
       </div>
     </div>
   );
@@ -1139,6 +1277,7 @@ export const VesselManagementAgreementForm = ({
           <h2 className="text-lg font-bold mb-3">Agreement Terms & Conditions</h2>
 
           <div className="text-xs space-y-1.5 leading-relaxed">
+            {usesTermsV2027(formData) ? <AgreementTermsV2027 agreement={formData} /> : (<>
             <p className="font-semibold">This Inspection Agreement ("Agreement")</p>
             <p>is made between AZ Marine, an authorized vendor of Antelope Point Holdings LLC, as operator and liaison (hereinafter "Liaison") of Antelpe Point Holdings Marina at Lake Powell (the "Marina") and <strong>{formData.vessel_name || '___________________________'}</strong> as the President or other designated representative of the corporation, limited liability company, limited partnership or other legal entity ("Boatco"), which owns vessels at and on the Marina. (Collectively, Liaison and Boatco are the "Parties" to this Agreement) entered on <strong>{formData.contract_date ? new Date(formData.contract_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '_________________'}</strong>.</p>
 
@@ -1269,6 +1408,7 @@ export const VesselManagementAgreementForm = ({
               <p>D - Life Safety Exception. Nothing in this Section prevents anyone from calling 911, the National Park Service, or the U.S. Coast Guard when there is a risk to human life or safety, and no fee under this Section applies to that call. Any work on the vessel beyond the immediate life-safety response remains subject to this Section.</p>
               <p>E - Unauthorized Responders. Boatco acknowledges that third parties have performed salvage and emergency response work at Lake Powell at no charge in order to be paid through social media channels, and that such work has not been approved by the National Park Service. Boatco and its vessel users shall not use any such responder. If an unauthorized responder performs work on the vessel, Boatco shall pay the Liaison a fee equal to the greater of $10,000.00 or the value of the work performed, calculated at the Liaison's rates in Section 3, in place of the fee in Part C, payable under the payment terms in Section 3.</p>
             </div>
+            </>)}
           </div>
         </div>
 
@@ -1423,6 +1563,10 @@ export const VesselManagementAgreementForm = ({
       rejection_reason: existingAgreement?.rejection_reason || null,
       contract_date: formData.contract_date,
       vessel_hull_number: formData.vessel_hull_number,
+      owner_entity_name: formData.owner_entity_name,
+      owner_entity_type: formData.owner_entity_type,
+      signer_title: formData.signer_title,
+      notice_address: formData.notice_address,
       manager_repair_approval_name: formData.manager_repair_approval_name,
       manager_repair_approval_email: formData.manager_repair_approval_email,
       manager_repair_approval_phone: formData.manager_repair_approval_phone,

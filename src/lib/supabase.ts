@@ -653,6 +653,10 @@ export interface VesselManagementAgreement {
   manager_email: string;
   manager_phone?: string;
   manager_address?: string;
+  owner_entity_name?: string | null;
+  owner_entity_type?: string | null;
+  signer_title?: string | null;
+  notice_address?: string | null;
   vessel_name: string;
   vessel_make_model?: string;
   vessel_year?: number;
