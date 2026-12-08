@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { CalendarDays, CalendarOff, Clock, History, Receipt, LogOut } from 'lucide-react';
+import { CalendarDays, CalendarOff, CheckSquare, Clock, History, Receipt, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { DailyTasksView } from '../DailyTasksView';
 import { TimeClockPanel } from '../TimeClockPanel';
 import { StaffScheduleView } from './StaffScheduleView';
 import { StaffTimeOffView } from './StaffTimeOffView';
 import { StaffHistoryView } from './StaffHistoryView';
 import { StaffReceiptView } from './StaffReceiptView';
 
-type StaffTab = 'schedule' | 'timeoff' | 'clock' | 'history' | 'receipts';
+type StaffTab = 'schedule' | 'timeoff' | 'clock' | 'tasks' | 'history' | 'receipts';
 
 const STAFF_ROLES = ['staff', 'mechanic', 'master'];
 
 const TABS: { id: StaffTab; label: string; icon: typeof Clock }[] = [
   { id: 'clock', label: 'Clock', icon: Clock },
+  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
   { id: 'schedule', label: 'Schedule', icon: CalendarDays },
   { id: 'timeoff', label: 'Time Off', icon: CalendarOff },
   { id: 'history', label: 'History', icon: History },
@@ -59,13 +61,14 @@ export function StaffApp() {
 
       <main className="flex-1 px-4 py-4 pb-24 max-w-xl w-full mx-auto">
         {tab === 'clock' && <TimeClockPanel />}
+        {tab === 'tasks' && <DailyTasksView />}
         {tab === 'schedule' && <StaffScheduleView />}
         {tab === 'timeoff' && <StaffTimeOffView />}
         {tab === 'history' && <StaffHistoryView />}
         {tab === 'receipts' && <StaffReceiptView />}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 grid grid-cols-5">
+      <nav className="fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 grid grid-cols-6">
         {TABS.map(({ id, label, icon: Icon }) => {
           const active = tab === id;
           return (
