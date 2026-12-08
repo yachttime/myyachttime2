@@ -29,9 +29,9 @@ interface Receipt {
   id: string;
   user_id: string;
   receipt_url: string;
-  amount: number;
+  amount: number | null;
   description: string | null;
-  tag_type: string;
+  tag_type: string | null;
   yacht_id: string | null;
   customer_id: string | null;
   estimate_id: string | null;
@@ -271,11 +271,12 @@ export function ReceiptsView() {
         return c.business_name || `${c.first_name || ''} ${c.last_name || ''}`.trim() || 'Customer';
       }
       default:
-        return TAG_LABELS[receipt.tag_type as TagType] || receipt.tag_type;
+        return (receipt.tag_type && TAG_LABELS[receipt.tag_type as TagType]) || receipt.tag_type || 'Details pending';
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = (amount: number | null) => {
+    if (amount === null) return 'Amount pending';
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
   };
 
