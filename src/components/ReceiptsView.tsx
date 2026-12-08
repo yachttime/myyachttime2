@@ -561,7 +561,7 @@ export function ReceiptsView() {
   );
 }
 
-function ReceiptUploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+export function ReceiptUploadModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 

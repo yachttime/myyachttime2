@@ -33,7 +33,7 @@
 - Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure)
 - Calendar rendering has multiple code paths (live/printable, month/week/day views) — changes must be applied consistently across all
 - Tasks UI: mechanics see assigned tasks with add-note, record-time, complete, add-parts actions; New Task button visible to mechanics/staff; task logged under their own name (no Assign To field)
-- Receipts UX: staff view is photo-only, matching main receipt uploader style — image files up to 10MB, camera capture or file pick; amount/date/category/notes removed from staff form. Manager receipt list shows "Amount pending" / "Details pending" for photo-only records instead of $0 or fake categories
+- Receipts UX: staff view must visually match the main site's receipt uploader exactly. Fixed pattern: reuse the shared main "Upload Receipt" dialog (white dialog, photo area, date, amount, description, tag options, yacht selection, Cancel/Upload buttons) rather than a separate compact form — never maintain a second divergent uploader version
 
 ## Decisions, constraints & rationale
 
@@ -53,6 +53,7 @@
 - Calendar visibility: masters/staff company-wide; managers own yacht only; boat owners own trips only; cross-company users see nothing
 - Off-season implementation: status marker on trip records; timestamped request log table; weeks = Apr 1–Oct 31; anonymous request counts in DB counter; approve/deny via secure server-side DB functions
 - Receipts: receipt amount/category made optional in DB so photo-only staff submissions save honestly; managers complete details later — data model adjusted rather than storing fake values
+- Shared-component principle: user flagged staff receipt view diverging from main site; fix was to reuse one shared uploader across both screens so they stay consistent going forward
 - Build verified passing after each change; UI changes kept minimal
 - Lucide icon availability varies by version; avoid unconfirmed icons
 
@@ -68,4 +69,5 @@
 - Master Calendar legend may still list teal = approved; wording update unresolved
 - Multi-owner request flow awaits re-test: two owners request same week, manager approves one, others auto-close
 - Mechanic self-created tasks implemented but unverified in-app
-- Photo-only staff receipt flow awaits user verification: confirm staff see photo-only form and manager list shows "pending" placeholders; open question whether managers get a UI to fill in missing amount/category later
+- Photo-only staff receipt flow awaits user verification; open question whether managers get a UI to fill in missing amount/category later
+- Shared receipt uploader fix awaits user confirmation that staff view now matches myyachttime.com
