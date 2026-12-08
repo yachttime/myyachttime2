@@ -105,6 +105,7 @@ export function DailyTasksView() {
   const effectiveRole = getEffectiveRole(userProfile?.role);
   const canSeeAllTasks = isManagerRole(effectiveRole) || effectiveRole === 'staff' || effectiveRole === 'mechanic';
   const canManage = isManagerRole(effectiveRole);
+  const canCreateOwn = effectiveRole === 'staff' || effectiveRole === 'mechanic';
 
   const [tasks, setTasks] = useState<DailyTask[]>([]);
   const [completedTasks, setCompletedTasks] = useState<DailyTask[]>([]);
@@ -226,8 +227,8 @@ export function DailyTasksView() {
   }, [loadTasks]);
 
   useEffect(() => {
-    if (canManage) loadDropdownOptions();
-  }, [canManage]);
+    if (canManage || canCreateOwn) loadDropdownOptions();
+  }, [canManage, canCreateOwn]);
 
   useEffect(() => {
     if (showCreateModal || expandedTaskId) {
@@ -273,7 +274,7 @@ export function DailyTasksView() {
       .from('daily_tasks')
       .insert({
         title: newTask.title.trim(),
-        assigned_to: newTask.assigned_to || null,
+        assigned_to: canManage ? (newTask.assigned_to || null) : user!.id,
         assigned_by: user!.id,
         yacht_id: newTask.yacht_id || null,
         customer_id: newTask.customer_id || null,
@@ -717,36 +718,42 @@ export function DailyTasksView() {
           <p className="text-sm text-slate-400 mt-0.5">
             {canManage
               ? 'Assign and track daily tasks for staff members'
-              : 'Your assigned tasks — incomplete tasks carry over each day'}
+              : canCreateOwn
+                ? 'Log your daily work — tasks you create are assigned to you'
+                : 'Your assigned tasks — incomplete tasks carry over each day'}
           </p>
         </div>
-        {canManage && (
+        {(canManage || canCreateOwn) && (
           <div className="flex items-center gap-2">
-            <select
-              value={listStaffFilter}
-              onChange={(e) => setListStaffFilter(e.target.value)}
-              className="px-3 py-2 bg-slate-700 border border-slate-600 text-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-            >
-              <option value="all">All Staff</option>
-              <option value="unassigned">Unassigned</option>
-              {staffOptions.map((s) => (
-                <option key={s.user_id} value={s.user_id}>
-                  {[s.first_name, s.last_name].filter(Boolean).join(' ')}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={handleOpenPrint}
-              disabled={loadingPrint}
-              className="flex items-center gap-2 px-4 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-lg font-medium text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {loadingPrint ? (
-                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-              ) : (
-                <Printer className="w-4 h-4" />
-              )}
-              {loadingPrint ? 'Loading...' : 'Print Tasks'}
-            </button>
+            {canManage && (
+              <select
+                value={listStaffFilter}
+                onChange={(e) => setListStaffFilter(e.target.value)}
+                className="px-3 py-2 bg-slate-700 border border-slate-600 text-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              >
+                <option value="all">All Staff</option>
+                <option value="unassigned">Unassigned</option>
+                {staffOptions.map((s) => (
+                  <option key={s.user_id} value={s.user_id}>
+                    {[s.first_name, s.last_name].filter(Boolean).join(' ')}
+                  </option>
+                ))}
+              </select>
+            )}
+            {canManage && (
+              <button
+                onClick={handleOpenPrint}
+                disabled={loadingPrint}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded-lg font-medium text-sm transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {loadingPrint ? (
+                  <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <Printer className="w-4 h-4" />
+                )}
+                {loadingPrint ? 'Loading...' : 'Print Tasks'}
+              </button>
+            )}
             <button
               onClick={() => setShowCreateModal(true)}
               className="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg font-medium text-sm transition-colors"
@@ -1454,24 +1461,33 @@ export function DailyTasksView() {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Assign To
-                  <span className="text-gray-400 font-normal ml-1">(optional — assign later if unknown)</span>
-                </label>
-                <select
-                  value={newTask.assigned_to}
-                  onChange={(e) => setNewTask((p) => ({ ...p, assigned_to: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-                >
-                  <option value="">Unassigned</option>
-                  {staffOptions.map((s) => (
-                    <option key={s.user_id} value={s.user_id}>
-                      {[s.first_name, s.last_name].filter(Boolean).join(' ') || 'Unknown'}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {canManage ? (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Assign To
+                    <span className="text-gray-400 font-normal ml-1">(optional — assign later if unknown)</span>
+                  </label>
+                  <select
+                    value={newTask.assigned_to}
+                    onChange={(e) => setNewTask((p) => ({ ...p, assigned_to: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent"
+                  >
+                    <option value="">Unassigned</option>
+                    {staffOptions.map((s) => (
+                      <option key={s.user_id} value={s.user_id}>
+                        {[s.first_name, s.last_name].filter(Boolean).join(' ') || 'Unknown'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Assigned To</label>
+                  <div className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-600 bg-gray-50">
+                    Yourself — tasks you create are logged under your name
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Task Date *</label>

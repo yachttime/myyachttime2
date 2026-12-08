@@ -32,12 +32,11 @@
 - Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure)
 - Pending-request cards on manager view embed owner picker and "Approve & Lock Week" action; view refreshes on role change
 - Calendar rendering has multiple code paths (live/printable, month/week/day views) — changes must be applied consistently across all
-- Tasks UI pattern: mechanics see assigned tasks with add-note, record-time, complete, add-parts actions; create control currently hidden for mechanics
+- Tasks UI pattern: mechanics see assigned tasks with add-note, record-time, complete, add-parts actions; New Task button now visible to mechanics/staff — assignment field replaced by fixed note that the task is logged under their own name
 
 ## Decisions, constraints & rationale
 
-- Task permissions: mechanics can view/annotate/complete their assigned tasks and add parts, but cannot create tasks or assign to others; creation limited to managers/master users in both UI and database permissions
-- Proposed (not yet applied) option: mechanics could create tasks assigned to themselves only, without assignment rights over other employees
+- Task permissions: mechanics can view/annotate/complete their assigned tasks and add parts; they can now create tasks assigned to themselves only (no assignment rights over other employees). UI hides the Assign To field; DB rule enforces self-assignment, company match, and staff/mechanic account type. Managers/masters unchanged (assign to others, filter, print, delete)
 - Multi-request model: DB supports multiple pending requests per week; server accepts requests while a week is open OR pending, rejects after approval — manager should see all interested owners and choose
 - On approval, week locks to selected owner; other pending requests auto-close
 - Approved off-season bookings follow red/green arrival/departure protocol; identification via "Off-Season Trip" note instead of distinct color
@@ -58,7 +57,6 @@
 
 ## Open questions & assumptions
 
-- Does the user want mechanics to be able to create their own tasks (self-assigned only)? Change not yet applied
 - Must an off-season "week" always run departure day → arrival day even if not exactly 7 days?
 - End-exclusive week fix awaits user re-test confirmation
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
@@ -68,3 +66,4 @@
 - Red/green protocol for approved off-season trips awaits confirmation that it reads correctly against open/pending cyan/amber
 - Master Calendar legend may still list teal = approved; whether to update legend wording is unresolved
 - Multi-owner request flow awaits re-test: two owners request the same week, manager approves one, others auto-close
+- Mechanic self-created tasks implemented but unverified in-app: confirm New Task button appears for mechanics, task lands assigned to them, and other employees' tasks remain invisible
