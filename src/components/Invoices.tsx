@@ -615,7 +615,7 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
         .from('estimating_invoices')
         .select(`
           *,
-          work_orders!estimating_invoices_work_order_id_fkey(work_order_number, work_title, vessel_id, customer_vessels(vessel_name, manufacturer, model), estimates(manager_name)),
+          work_orders!estimating_invoices_work_order_id_fkey(work_order_number, work_title, vessel_id, customer_vessels(vessel_name, manufacturer, model), estimates!work_orders_estimate_id_fkey(manager_name)),
           yachts!estimating_invoices_yacht_id_fkey(name, manufacturer, model),
           repair_requests!repair_requests_estimating_invoice_id_fkey(id, status, deposit_payment_status, deposit_amount, deposit_paid_at, deposit_payment_method_type)
         `)
@@ -648,8 +648,9 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
 
       setInvoices(formattedInvoices);
       await fetchInvoiceEmployees(formattedInvoices.map(inv => ({ id: inv.id, work_order_id: inv.work_order_id })));
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching archived invoices:', error);
+      showToast(error?.message || 'Failed to load archived invoices', 'error');
     } finally {
       setLoading(false);
     }
@@ -689,9 +690,11 @@ export function Invoices({ userId, initialInvoiceId }: InvoicesProps) {
 
       if (error) throw error;
 
+      showToast('Invoice restored to Active invoices', 'success');
       await fetchArchivedInvoices();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error restoring invoice:', error);
+      showToast(error?.message || 'Failed to restore invoice', 'error');
     }
   };
 
