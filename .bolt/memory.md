@@ -9,6 +9,7 @@
 - Off-Season Trips feature: staff open unassigned weeks (April–October) per yacht; requests enter pending state; staff approve/deny — end-to-end implemented
 - Multiple owners may request the same off-season week; manager approves one and the rest auto-close
 - Manager dashboard includes weather forecast & radar, grouped with off-season controls
+- Tasks feature on the staff page; role-based capabilities (see constraints)
 
 ## Brand personality & voice
 
@@ -17,35 +18,37 @@
 
 ## Visual design & UX direction
 
-- Vite + React frontend; views include work order editor, estimate editor, invoice detail, Dashboard, OwnerTripsView, Master Calendar
+- Vite + React frontend; views include work order editor, estimate editor, invoice detail, Dashboard, OwnerTripsView, Master Calendar, staff Tasks screen
 - PDF generation shared across paths (in-app print, Dashboard, email/payment links, salvage report)
 - USD currency formatting
 - Bulk operations pattern: progress indicator during run, summary toast at end
 - Calendar color protocol (staff-facing): red = arrival/coming, green = departure/going — takes priority over trip-type colors for approved trips
-- Approved off-season trips use the red/green arrival/departure protocol (not teal) and display an "Off-Season Trip" note so staff can still identify them; teal override removed in month/week and day views
+- Approved off-season trips use red/green protocol (not teal) and display an "Off-Season Trip" note; teal override removed in month/week and day views
 - Open/pending off-season weeks keep status colors: "Open for Requests" (cyan), "Request Pending" (amber); approved/locked weeks show responsible owner's name beside status label
-- Off-season UX: "Request This Week" button stays visible to other owners even after the first request puts the week in pending (so multiple owners can join); confirmation banner after request
+- Off-season UX: "Request This Week" button stays visible to other owners even after pending; confirmation banner after request
 - "Off-Season Requests" approval panel: teal button in Admin → Owner Trips with red badge count; lists pending requests with Approve/Deny; recent decisions at bottom
-- Master Calendar legend: cyan = open, amber = pending, teal = approved; legend printable — may need updating since approved trips now follow red/green protocol
-- Manager dashboard layout: yacht card left column; right column stacks compact "Off-Season Trips" card with Weather Forecast & Radar card directly beneath
+- Master Calendar legend: cyan = open, amber = pending, teal = approved; legend printable — may need updating since approved trips follow red/green protocol
+- Manager dashboard layout: yacht card left column; right column stacks compact "Off-Season Trips" card with Weather Forecast & Radar card beneath
 - Week boundary convention: end-exclusive ranges (arrival is handoff to next week's departure)
-- Pending-request cards on manager view embed the owner picker and "Approve & Lock Week" action directly; view refreshes on role change
-- Calendar rendering has multiple code paths (live/printable, month/week/day views) — changes must be applied consistently across all of them
-- Status wording handles plural counts of other requesters correctly ("more than one" display bug fixed)
+- Pending-request cards on manager view embed owner picker and "Approve & Lock Week" action; view refreshes on role change
+- Calendar rendering has multiple code paths (live/printable, month/week/day views) — changes must be applied consistently across all
+- Tasks UI pattern: mechanics see assigned tasks with add-note, record-time, complete, add-parts actions; create control currently hidden for mechanics
 
 ## Decisions, constraints & rationale
 
-- Multi-request model: DB supports multiple pending requests per week; server accepts requests while a week is open OR pending, rejects after approval — rationale: manager should see all interested owners and choose
-- On approval, week locks to selected owner; other pending requests automatically closed
-- Approved off-season bookings follow the standard red/green arrival/departure protocol; identification preserved via an "Off-Season Trip" note instead of a distinct color — staff rely on color for direction (coming vs going)
+- Task permissions: mechanics can view/annotate/complete their assigned tasks and add parts, but cannot create tasks or assign to others; creation limited to managers/master users in both UI and database permissions
+- Proposed (not yet applied) option: mechanics could create tasks assigned to themselves only, without assignment rights over other employees
+- Multi-request model: DB supports multiple pending requests per week; server accepts requests while a week is open OR pending, rejects after approval — manager should see all interested owners and choose
+- On approval, week locks to selected owner; other pending requests auto-close
+- Approved off-season bookings follow red/green arrival/departure protocol; identification via "Off-Season Trip" note instead of distinct color
 - Invoice stores line-item snapshot at conversion incl. notes; re-saving a work order refreshes the invoiced copy
 - Surcharge: 15% of subtotal with configurable cap ($7,500), respected on recalculation
 - Approve & Convert saves the estimate first; shared in-flight save promise awaited; save errors block approval
-- Off-season approval with owner selection: approver picks the boat owner who receives/locks the week; owner-submitted requests auto-select that owner; manager-submitted requests require choosing an active owner assigned to that yacht
-- Owner picker eligibility widened: manager-classified users appearing as boat owners on existing trips (e.g., ELATION's Chip Cook, Roland Rick) are accepted in picker and server-side validation — eligibility based on trip ownership, not just `role=owner`
+- Off-season approval with owner selection: approver picks the boat owner who locks the week; owner-submitted requests auto-select that owner; manager-submitted requests require choosing an active owner assigned to that yacht
+- Owner picker eligibility widened: manager-classified users appearing as boat owners on existing trips are accepted — eligibility based on trip ownership, not just `role=owner`
 - DB enforces approval: validates selected owner, manager's yacht, and company before locking the week
 - Existing owner-assignment table reused for owner selection — no second owner system
-- "Push Calendar Same Dates": copies a yacht's owner trips into next season; exact month/day/times/owner names; Feb 29 → Feb 28; duplicates skipped; pushed trips keep source company ID; missing company blocks batch
+- "Push Calendar Same Dates": copies a yacht's owner trips into next season; exact dates/times/owner names; Feb 29 → Feb 28; duplicates skipped; keeps source company ID; missing company blocks batch
 - Permission model: push button is master-only; masters/staff see ALL yachts; managers pinned to their own yacht; Off-Season panel visible to managers and staff
 - Owner name resolution fallback: linked owners → booking's saved owner name → account holder name; unresolvable owner blocks push
 - Calendar visibility: masters/staff company-wide; managers own yacht only; boat owners own trips only; cross-company users see nothing
@@ -55,12 +58,13 @@
 
 ## Open questions & assumptions
 
+- Does the user want mechanics to be able to create their own tasks (self-assigned only)? Change not yet applied
 - Must an off-season "week" always run departure day → arrival day even if not exactly 7 days?
 - End-exclusive week fix awaits user re-test confirmation
 - Surcharge % and cap may be user-configurable in settings; values inferred from fixes
 - Payment links generated from invoices, not directly from work orders
-- Widened owner picker awaits user re-test: pick a previously missing name on ELATION's pending week and confirm calendar shows "Booked" with that name
+- Widened owner picker awaits re-test: pick a previously missing name on ELATION's pending week; confirm calendar shows "Booked" with that name
 - Manager dashboard off-season card placement awaits user confirmation
-- Red/green protocol for approved off-season trips awaits user confirmation that red/green still reads correctly against open/pending cyan/amber
+- Red/green protocol for approved off-season trips awaits confirmation that it reads correctly against open/pending cyan/amber
 - Master Calendar legend may still list teal = approved; whether to update legend wording is unresolved
-- Multi-owner request flow awaits user re-test: two different owners request the same week, then manager approves one and confirms others close
+- Multi-owner request flow awaits re-test: two owners request the same week, manager approves one, others auto-close
