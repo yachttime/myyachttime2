@@ -370,15 +370,21 @@ export function PayrollReportView() {
     setAssigningPayroll(userId);
     try {
       const endOfDay = new Date(parseDateLocal(activePayPeriod.period_end).setHours(23, 59, 59)).toISOString();
-      const { error } = await supabase
+      const { data: updated, error } = await supabase
         .from('staff_time_entries')
         .update({ pay_period_id: activePayPeriod.id })
         .eq('user_id', userId)
         .gte('punch_in_time', parseDateLocal(activePayPeriod.period_start).toISOString())
         .lte('punch_in_time', endOfDay)
-        .not('punch_out_time', 'is', null);
+        .not('punch_out_time', 'is', null)
+        .select('id');
 
       if (error) throw error;
+
+      if (!updated || updated.length === 0) {
+        alert('No time entries were found for this employee in this pay period\u2019s date range. Nothing was changed. Check that the pay period dates cover the hours you are trying to assign.');
+        return;
+      }
 
       const newPaid = new Set(paidEmployeeIds);
       newPaid.add(userId);
@@ -481,16 +487,22 @@ export function PayrollReportView() {
       const startOfDay = parseDateLocal(sourcePeriod.period_start).toISOString();
       const endOfDay = new Date(parseDateLocal(sourcePeriod.period_end).setHours(23, 59, 59)).toISOString();
 
-      const { error: error1 } = await supabase
+      const { data: updated, error: error1 } = await supabase
         .from('staff_time_entries')
         .update({ pay_period_id: reassignTargetPeriodId })
         .eq('user_id', employee.user_id)
         .not('punch_out_time', 'is', null)
         .eq('pay_period_id', sourcePeriod.id)
         .gte('punch_in_time', startOfDay)
-        .lte('punch_in_time', endOfDay);
+        .lte('punch_in_time', endOfDay)
+        .select('id');
 
       if (error1) throw error1;
+
+      if (!updated || updated.length === 0) {
+        alert('No time entries were found to move for this employee in this pay period. Nothing was changed.');
+        return;
+      }
 
       setPeriodDetailData(prev => {
         const n = { ...prev };
