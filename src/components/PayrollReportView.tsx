@@ -72,6 +72,7 @@ export function PayrollReportView() {
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [payPeriods, setPayPeriods] = useState<PayPeriod[]>([]);
+  const [allPayPeriods, setAllPayPeriods] = useState<PayPeriod[]>([]);
   const [showPayPeriodForm, setShowPayPeriodForm] = useState(false);
   const [editingPeriod, setEditingPeriod] = useState<PayPeriod | null>(null);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
@@ -159,15 +160,18 @@ export function PayrollReportView() {
     const { data } = await supabase
       .from('pay_periods')
       .select('*')
-      .eq('year', selectedYear)
+      .order('year')
       .order('period_number');
 
     if (data) {
-      setPayPeriods(data);
+      const periods = data as PayPeriod[];
+      setAllPayPeriods(periods);
+      const selectedYearPeriods = periods.filter(period => period.year === selectedYear);
+      setPayPeriods(selectedYearPeriods);
 
       const counts: Record<string, number> = {};
       await Promise.all(
-        data.map(async (period) => {
+        selectedYearPeriods.map(async (period) => {
           const { data: entries } = await supabase
             .from('staff_time_entries')
             .select('user_id')
@@ -1542,15 +1546,18 @@ export function PayrollReportView() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 bg-white"
                 >
                   <option value="">Select a pay period...</option>
-                  {payPeriods
+                  {allPayPeriods
                     .filter(p => p.id !== reassignModal.sourcePeriod.id && !p.is_processed)
                     .map(p => (
                       <option key={p.id} value={p.id}>
-                        #{p.period_number} — {new Date(p.period_start).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })} to {new Date(p.period_end).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
+                        {p.year} Pay Period #{p.period_number} — {new Date(p.period_start).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })} to {new Date(p.period_end).toLocaleDateString('en-US', { timeZone: 'America/Phoenix' })}
                       </option>
                     ))
                   }
                 </select>
+                {allPayPeriods.filter(p => p.id !== reassignModal.sourcePeriod.id && !p.is_processed).length === 0 && (
+                  <p className="mt-2 text-sm text-gray-500">There are no other unprocessed pay periods available.</p>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-3 p-6 border-t border-gray-200 bg-gray-50">
